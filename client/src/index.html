@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antidex</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="connect.css">
+      <link rel="stylesheet" href="claude-settings.css">
+    <link rel="stylesheet" href="account.css">
+<link rel="stylesheet" href="skin.css">
+<link rel="stylesheet" href="legal.css">
+<link rel="stylesheet" href="cockpit.css">
+</head>
+<body>
+<!-- Share paint across program cards. A gradient inside a filtered-out card cannot paint another icon. -->
+<svg class="brand-defs" width="0" height="0" aria-hidden="true">
+  <defs>
+    <linearGradient id="antigravityArch" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#4285f4"/><stop offset=".45" stop-color="#34a853"/>
+      <stop offset=".7" stop-color="#fbbc04"/><stop offset="1" stop-color="#ea4335"/>
+    </linearGradient>
+  </defs>
+</svg>
+<!-- Lucide v0.468.0. See icons/LICENSE.txt and icons/Feather-LICENSE.txt. -->
+<svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><path d="m8 2 1.88 1.88" /><path d="M14.12 3.88 16 2" /><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1" /><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6" /><path d="M12 20v-9" /><path d="M6.53 9C4.6 8.8 3 7.1 3 5" /><path d="M6 13H2" /><path d="M3 21c0-2.1 1.7-3.9 3.8-4" /><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4" /><path d="M22 13h-4" /><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4" /></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+  <symbol id="i-chevrons-up-down" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5" /><path d="m7 9 5-5 5 5" /></symbol>
+  <symbol id="i-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m16 12-4-4-4 4" /><path d="M12 16V8" /></symbol>
+  <symbol id="i-circle-user-round" viewBox="0 0 24 24"><path d="M18 20a6 6 0 0 0-12 0" /><circle cx="12" cy="10" r="4" /><circle cx="12" cy="12" r="10" /></symbol>
+  <symbol id="i-code-xml" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4" /><path d="m6 8-4 4 4 4" /><path d="m14.5 4-5 16" /></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" /><circle cx="12" cy="12" r="10" /></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></symbol>
+  <symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol>
+  <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></symbol>
+  <symbol id="i-fingerprint" viewBox="0 0 24 24"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" /><path d="M14 13.12c0 2.38 0 6.38-1 8.88" /><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" /><path d="M2 12a10 10 0 0 1 18-6" /><path d="M2 16h.01" /><path d="M21.8 16c.2-2 .131-5.354 0-6" /><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" /><path d="M8.65 22c.21-.66.45-1.32.57-2" /><path d="M9 6.8a6 6 0 0 1 9 5.2v2" /></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></symbol>
+  <symbol id="i-git-branch" viewBox="0 0 24 24"><line x1="6" x2="6" y1="3" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M12 19h8"/><path d="m4 17 6-6-6-6"/></symbol>
+  <symbol id="i-caret" viewBox="0 0 24 24"><path d="m5 19 7-14 7 14"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/></symbol>
+  <symbol id="i-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></symbol>
+  <symbol id="i-layout-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></symbol>
+  <symbol id="i-list-checks" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /><path d="M13 6h8" /><path d="M13 12h8" /><path d="M13 18h8" /></symbol>
+  <symbol id="i-lock-keyhole" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1" /><rect x="3" y="10" width="18" height="12" rx="2" /><path d="M7 10V7a5 5 0 0 1 10 0v3" /></symbol>
+  <symbol id="i-message-square-plus" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="M12 7v6" /><path d="M9 10h6" /></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></symbol>
+  <symbol id="i-key-round" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /><circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol>
+  <symbol id="i-network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1" /><rect x="2" y="16" width="6" height="6" rx="1" /><rect x="9" y="2" width="6" height="6" rx="1" /><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" /><path d="M12 12V8" /></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><rect x="9" y="2" width="6" height="13" rx="3" /></symbol>
+  <symbol id="i-panel-left" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" /></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></symbol>
+  <symbol id="i-undo-2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" /></symbol>
+  <symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></symbol>
+  <symbol id="i-maximize-2" viewBox="0 0 24 24"><path d="M15 3h6v6" /><path d="m21 3-7 7" /><path d="m3 21 7-7" /><path d="M9 21H3v-6" /></symbol>
+  <symbol id="i-minimize-2" viewBox="0 0 24 24"><path d="m14 10 7-7" /><path d="M20 10h-6V4" /><path d="m3 21 7-7" /><path d="M4 14h6v6" /></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></symbol>
+  <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="M13.234 20.252 21 12.3" /><path d="m16 6-8.414 8.586a2 2 0 0 0 0 2.828 2 2 0 0 0 2.828 0l8.414-8.586a4 4 0 0 0 0-5.656 4 4 0 0 0-5.656 0l-8.415 8.585a6 6 0 1 0 8.486 8.486" /></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10" /><path d="M18.4 6.6a9 9 0 1 1-12.77.04" /></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3" /></symbol>
+  <symbol id="i-shopping-bag" viewBox="0 0 24 24"><path d="M5 7h14l1.5 12a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2L5 7Z"/><path d="M8.5 10V6a3.5 3.5 0 0 1 7 0v4"/></symbol>
+  <symbol id="i-smartphone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><path d="M12 18h.01" /></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /><path d="M9 8V2" /><path d="M15 8V2" /><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" /></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></symbol>
+  <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></symbol>
+  <symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="m9 12 2 2 4-4" /></symbol>
+  <symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4" /><line x1="10" x2="3" y1="4" y2="4" /><line x1="21" x2="12" y1="12" y2="12" /><line x1="8" x2="3" y1="12" y2="12" /><line x1="21" x2="16" y1="20" y2="20" /><line x1="12" x2="3" y1="20" y2="20" /><line x1="14" x2="14" y1="2" y2="6" /><line x1="8" x2="8" y1="10" y2="14" /><line x1="16" x2="16" y1="18" y2="22" /></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" /><path d="M20 3v4" /><path d="M22 5h-4" /><path d="M4 17v2" /><path d="M5 18H3" /></symbol>
+  <symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol>
+  <symbol id="i-square-terminal" viewBox="0 0 24 24"><path d="m7 11 2-2-2-2" /><path d="M11 13h4" /><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /></symbol>
+  <symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></symbol>
+  <symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></symbol>
+  <symbol id="i-video-off" viewBox="0 0 24 24"><path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196" /><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2" /><path d="m2 2 20 20" /></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></symbol>
+  <symbol id="i-shield-alert" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="M12 8v4" /><path d="M12 16h.01" /></symbol>
+  <symbol id="i-search-check" viewBox="0 0 24 24"><path d="m8 11 2 2 4-4" /><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></symbol>
+  <symbol id="i-hard-drive" viewBox="0 0 24 24"><line x1="22" x2="2" y1="12" y2="12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /><line x1="6" x2="6.01" y1="16" y2="16" /><line x1="10" x2="10.01" y1="16" y2="16" /></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol>
+</svg>
+<div class="app" data-tauri-drag-region>
+
+  <aside class="side glass" id="tabs" aria-label="Навигация">
+    <div class="side-head" data-tauri-drag-region>
+      <div class="brand"><img class="brand-icon" src="brand/icon-24.png" srcset="brand/icon-24.png 1x, brand/icon-48.png 2x" alt="" aria-hidden="true"><span class="brand-name">Antidex</span><span class="ver" id="appVer"></span></div>
+      <button type="button" class="side-ib" id="sideHide" title="Скрыть панель (Ctrl+B)" aria-label="Скрыть боковую панель"><svg class="icon" aria-hidden="true"><use href="#i-panel-left"/></svg></button>
+    </div>
+    <div class="side-body side-launch">
+    <div class="pswitch-wrap">
+      <button type="button" class="pswitch" id="profileSwitch" aria-expanded="false" aria-controls="profileMenu" title="Активный профиль: переключить или создать">
+        <span class="p-flag" id="psFlag">+</span>
+        <span class="ps-text">
+          <span class="ps-name" id="psName">Нет профиля</span>
+          <span class="ps-meta"><span class="ps-sub" id="psSub">создай первый</span></span>
+        </span>
+        <svg class="icon ps-caret" aria-hidden="true"><use href="#i-chevrons-up-down"/></svg>
+      </button>
+      <div class="pmenu" id="profileMenu" hidden>
+        <div class="pmenu-label" id="profileMenuLabel">Профили</div>
+        <nav class="profiles" id="profiles" aria-labelledby="profileMenuLabel"></nav>
+        <button type="button" class="pmenu-new" id="newProfile"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Новый профиль</button>
+      </div>
+    </div>
+        <button type="button" class="side-item" id="commandOpen" aria-label="Поиск" aria-haspopup="dialog" aria-controls="commandPalette" title="Поиск (Ctrl+K)"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="side-text">Поиск</span><kbd data-shortcut-copy>Ctrl+K</kbd></button>
+        <nav class="side-nav" aria-label="Разделы">
+          <button type="button" data-tab="profile" class="side-item on" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-shield-check"/></svg><span class="side-text">Прокси</span></button>
+          <button type="button" data-tab="connect" class="side-item"><svg class="icon" aria-hidden="true"><use href="#i-layout-grid"/></svg><span class="side-text">Программы</span></button>
+          <button type="button" data-tab="shop" class="side-item" aria-label="Инструменты ИИ" aria-controls="view-shop"><svg class="icon" aria-hidden="true"><use href="#i-key-round"/></svg><span class="side-text">Инструменты ИИ</span></button>
+          <button type="button" data-tab="check" class="side-item" id="sideDiag"><svg class="icon" aria-hidden="true"><use href="#i-search-check"/></svg><span class="side-text">Проверка</span></button>
+          <button type="button" data-tab="settings" class="side-item"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span class="side-text">Настройки</span></button>
+        </nav>
+        <div class="side-checks" id="sideChecks" role="status"></div>
+    </div>
+    <div class="side-foot">
+      <button type="button" class="plan" id="acct" aria-haspopup="dialog" aria-controls="accountPanel">
+        <span class="plan-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-circle-user-round"/></svg></span>
+        <span class="plan-copy"><span class="plan-title" role="status">Аккаунт</span><span class="plan-sub">…</span></span>
+        <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+      </button>
+      <div class="side-foot-row">
+      <button type="button" class="window-protection side-status" id="windowProtection" title="Открыть проверку прокси"><span role="status">Не подключено</span></button>
+        <button type="button" class="side-ib side-phone" id="sidePhone" data-tab="phone" title="Телефон: управлять агентами с телефона" aria-label="Телефон"><svg class="icon" aria-hidden="true"><use href="#i-smartphone"/></svg><i class="side-dot" aria-hidden="true"></i></button>
+        <button type="button" class="side-ib" id="sideSupport" title="Поддержка · @AntidexAppBot" aria-label="Написать в поддержку"><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg></button>
+        <button type="button" class="side-ib" id="sideTheme" title="Сменить тему" aria-label="Сменить тему"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main glass" data-tauri-drag-region>
+    <header class="window-bar" data-tauri-drag-region>
+      <button type="button" class="side-ib" id="sideShow" title="Показать панель (Ctrl+B)" aria-label="Показать боковую панель" hidden><svg class="icon" aria-hidden="true"><use href="#i-panel-left"/></svg></button>
+      <span class="bar-brand" id="barBrand" aria-hidden="true"><img src="brand/icon-24.png" srcset="brand/icon-24.png 1x, brand/icon-48.png 2x" alt=""><span>Antidex</span></span>
+      <button type="button" class="side-ib bar-nav" id="barNav" title="Настройки" aria-label="Настройки"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      <div class="window-drag" data-tauri-drag-region></div>
+      <button type="button" class="bar-acct" id="barAcct" aria-haspopup="dialog" aria-controls="accountPanel" title="Аккаунт и подписка"><span class="bar-acct-icon" id="barAcctIcon" aria-hidden="true"></span><span id="barAcctText">Аккаунт</span></button>
+      <div class="window-controls" role="group" aria-label="Управление окном">
+        <button id="windowMinimize" type="button" title="Свернуть" aria-label="Свернуть"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+        <button id="windowMaximize" type="button" title="Развернуть" aria-label="Развернуть">
+          <svg class="icon maximize-icon" aria-hidden="true"><use href="#i-square"/></svg>
+          <svg class="icon restore-icon" aria-hidden="true"><use href="#i-copy"/></svg>
+        </button>
+        <button id="windowClose" type="button" title="Закрыть" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+    </header>
+    <div class="update-strip" id="updateStrip" role="status" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-circle-arrow-up"/></svg>
+      <span class="truncate" id="updateText"></span>
+      <button type="button" class="btn primary" id="updateNow" aria-label="Перезапустить и обновить" title="Перезапустить и обновить" hidden>Обновить</button>
+    </div>
+    <div class="views">
+    <section class="view" id="view-connect" hidden>
+      <div class="network-page connect-page">
+        <header class="p-head page-heading">
+          <h1>Программы</h1>
+          <div class="row-end">
+            <button type="button" class="btn ghost cn-strict-all" id="connectStrictAll" hidden>Строгий режим всем</button>
+            <button type="button" class="quiet-link" data-rules-open aria-label="Правила пользования">Правила</button>
+            <button type="button" class="btn ghost icon-btn" id="connectRefresh" title="Обновить список программ" aria-label="Обновить список программ"><svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button>
+          </div>
+        </header>
+        <ol class="connect-steps user-only" id="connectSteps" aria-label="Первый запуск" hidden>
+          <li><button type="button" id="connectSignIn"><span class="cn-step-mark" aria-hidden="true">1</span>Войти через Telegram</button></li>
+          <li><button type="button" id="connectPlan"><span class="cn-step-mark" aria-hidden="true">2</span>Выбрать тариф и страну</button></li>
+          <li><button type="button" id="connectFirstApp"><span class="cn-step-mark" aria-hidden="true">3</span>Подключить приложение</button></li>
+          <li class="cn-step-cancel" hidden><button type="button" class="link" id="connectSignInCancel">Отмена</button></li>
+        </ol>
+        <div class="settings" id="connectGate" hidden>
+          <div class="s-row">
+            <span class="p-flag row-icon" id="connectFlag" data-flag="" aria-hidden="true"><svg class="icon"><use href="#i-network"/></svg></span>
+            <div class="s-copy"><div class="s-title truncate" id="connectExit">Прокси профиля</div><div class="s-sub truncate" id="connectExitSub"></div></div>
+            <button type="button" class="btn primary" id="connectGateBtn" aria-label="Настроить прокси" hidden>Настроить</button>
+          </div>
+        </div>
+        <div class="settings" id="connectFailure" hidden>
+          <div class="s-row">
+            <div class="s-copy msg err" id="connectFailureMsg" role="status"></div>
+            <button type="button" class="btn" id="connectRetry">Повторить</button>
+          </div>
+        </div>
+        <div class="msg" id="connectMsg" role="status"></div>
+        <div class="cn-programs" id="connectBody" hidden>
+          <div class="cn-toolbar">
+            <label class="plugins-search cn-search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="connectSearch" type="search" placeholder="Найти программу" aria-label="Найти программу" autocomplete="off"></label>
+            <div class="seg cn-filter" id="connectFilter" role="group" aria-label="Какие программы показать">
+              <button type="button" data-filter="all" class="on" aria-pressed="true">Все</button>
+              <button type="button" data-filter="browser" aria-pressed="false">Браузеры</button>
+              <button type="button" data-filter="console" aria-pressed="false">Терминал</button>
+              <button type="button" data-filter="ide" aria-pressed="false">Редакторы</button>
+              <button type="button" data-filter="pc" aria-pressed="false">Другие</button>
+            </div>
+          </div>
+          <section class="cn-group" id="connectBrowserGroup" aria-labelledby="connectBrowserHeading" hidden>
+            <h2 id="connectBrowserHeading">Браузеры</h2>
+            <div class="settings" id="connectBrowser"></div>
+          </section>
+          <section class="cn-group" id="connectConsoleGroup" aria-labelledby="connectConsoleHeading" hidden>
+            <h2 id="connectConsoleHeading">Терминал и CLI</h2>
+            <div class="settings" id="connectConsole"></div>
+          </section>
+          <section class="cn-group" id="connectAppsGroup" aria-labelledby="connectAppsHeading" hidden>
+            <h2 id="connectAppsHeading">Редакторы и AI-приложения</h2>
+            <div class="settings" id="connectFeatured"></div>
+          </section>
+          <section class="cn-group" id="connectMissingGroup" aria-labelledby="connectMissingHeading" hidden>
+            <h2 id="connectMissingHeading">Не установлены</h2>
+            <div class="cn-missing" id="connectMissing"></div>
+          </section>
+          <section class="cn-others" aria-labelledby="connectOthersHeading">
+            <h2 id="connectOthersHeading">Другие программы</h2>
+            <div class="settings" id="connectOtherList"></div>
+            <p class="cn-note s-sub" id="connectMore" hidden></p>
+          </section>
+          <p class="cn-note s-sub" id="connectNothing" hidden>Ничего не найдено</p>
+        </div>
+        <section class="settings-group admin-only" id="appsCustom" aria-labelledby="appsCustomHeading" hidden>
+          <header class="p-head">
+            <h2 id="appsCustomHeading">Свои программы</h2>
+            <button type="button" class="btn ghost icon-btn" id="appsAdd" title="Добавить приложение" aria-label="Добавить приложение" hidden><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          </header>
+          <div class="apps-content">
+            <p class="apps-warning">Приложение может игнорировать прокси. UDP (звонки, игры, QUIC) через прокси не идёт.</p>
+            <div class="banner">
+              <div class="banner-text">
+                <b>Локальный прокси · HTTP и SOCKS5</b>
+                <span>Укажи этот адрес в приложениях с собственной настройкой прокси.</span>
+                <span id="appsExitStatus"></span>
+                <input class="mono apps-address" id="appsAddress" aria-label="Адрес локального прокси" readonly hidden>
+              </div>
+              <button class="btn" id="appsCheck">Показать адрес</button>
+              <button class="btn" id="appsCopy" hidden>Копировать</button>
+            </div>
+            <div class="msg" id="appsMsg" role="status"></div>
+            <p class="muted" id="appsEmpty" hidden>В этом профиле пока нет приложений.</p>
+            <div class="apps-list" id="appsList"></div>
+          </div>
+        </section>
+      </div>
+      <template id="appRowTemplate">
+        <article class="card app-row">
+          <div class="bar-row">
+            <div class="app-file"><b></b><div class="d mono"></div></div>
+            <button class="btn primary app-launch">Запустить через прокси</button>
+          </div>
+          <details class="app-options">
+            <summary>Параметры запуска</summary>
+            <div class="app-runtime">
+              <label><input type="checkbox" class="app-chromium"> Chromium/Electron</label>
+              <label><input type="checkbox" class="app-java"> Java</label>
+              <label><input type="checkbox" class="app-capture"> Показать вывод команды</label>
+            </div>
+            <label class="app-args-label">Аргументы, по одному в строке
+              <textarea class="app-args mono" rows="2" maxlength="8192" spellcheck="false"></textarea>
+            </label>
+            <button class="btn ghost danger app-remove">Убрать из списка</button>
+          </details>
+          <pre class="app-output mono" aria-label="Вывод команды" tabindex="0" hidden></pre>
+        </article>
+      </template>
+    </section>
+
+    <section class="view" id="view-shop" aria-labelledby="shopTitle" hidden>
+      <div class="network-page shop-page">
+        <header class="p-head page-heading">
+          <h1 id="shopTitle" tabindex="-1">Инструменты ИИ</h1>
+          <div class="row-actions">
+            <button type="button" class="btn" id="shopRedeemKey" title="Активировать ключ подписки Antidex в Telegram" aria-label="Активировать ключ Antidex">
+              <svg class="icon" aria-hidden="true"><use href="#i-key-round"/></svg>Ключ Antidex
+            </button>
+            <button type="button" class="btn shop-launch" id="shopOpenCockpit" title="Открыть Cockpit" aria-label="Открыть Cockpit" aria-describedby="shopCockpitStatus" hidden disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Открыть Cockpit
+            </button>
+            <button type="button" class="shop-link" id="shopCockpitFocus" hidden>Открыть Cockpit</button>
+          </div>
+          <div class="shop-cockpit" id="shopCockpitBox" hidden>
+            <span class="shop-note" id="shopCockpitStatus" role="status"></span>
+            <button type="button" class="shop-link" id="shopCockpitRetry" hidden>Проверить ещё раз</button>
+          </div>
+        </header>
+        <div id="shopGatewayBar" class="shop-gateway" role="group" aria-labelledby="shopGatewayTitle" hidden>
+          <div class="shop-gateway-info">
+            <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-square-terminal"/></svg></span>
+            <div class="s-copy">
+              <div class="s-title" id="shopGatewayTitle">Пул аккаунтов Cockpit</div>
+              <div class="s-sub" id="shopGatewayStatus" role="status">Проверяем…</div>
+            </div>
+          </div>
+          <div class="cockpit-cli-actions">
+            <label>Глубина GPT
+              <select id="shopCodexEffort">
+                <option value="">Не менять</option>
+                <option value="low">low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="xhigh">xhigh</option>
+                <option value="max">max</option>
+              </select>
+            </label>
+            <button type="button" class="btn primary" id="shopCodexLaunch" aria-describedby="shopGatewayStatus shopCliStatus">Codex CLI (GPT)</button>
+            <button type="button" class="btn" id="shopGoogleLaunch" aria-describedby="shopGatewayStatus shopCliStatus">Antigravity CLI (Google)</button>
+          </div>
+          <div class="shop-note" id="shopCliStatus" role="status"></div>
+        </div>
+        <details id="cockpitCard" class="settings-group cockpit-flat" aria-labelledby="cockpitHeading" open hidden>
+          <summary id="cockpitHeading">Аккаунты и квоты</summary>
+          <div id="cockpitMsg" class="msg" role="status"></div>
+          <div id="cockpitSandboxHint" class="s-sub" role="status" hidden></div>
+          <div class="settings" id="cockpitGroups"></div>
+          <div class="settings cockpit-quick-auto">
+            <div class="s-row">
+              <div class="s-copy">
+                <div class="s-title">Автопереключение при лимите</div>
+                <div class="s-sub">Меняет аккаунт сам при 429 или пустой квоте. Сохраняется сразу.</div>
+              </div>
+              <div class="cockpit-auto">
+                <label><input type="checkbox" id="cockpitAutoCodex" disabled> Codex</label>
+                <label><input type="checkbox" id="cockpitAutoAgy" disabled> Antigravity (agy)</label>
+              </div>
+            </div>
+          </div>
+          <details class="cockpit-advanced" id="cockpitAdvanced">
+            <summary>Дополнительно</summary>
+            <div class="settings">
+              <div class="s-row">
+                <div class="s-copy">
+                  <div class="s-title" id="cockpitTitle">Cockpit Tools</div>
+                  <div class="s-sub" id="cockpitNative" role="status">Проверяем локальный API…</div>
+                </div>
+                <button type="button" class="btn ghost" id="cockpitStart">Открыть Cockpit</button>
+              </div>
+              <div class="s-row">
+                <div class="s-copy">
+                  <label class="s-title" for="cockpitAlwaysOn">Всегда через Antidex</label>
+                  <div class="s-sub" id="cockpitAlwaysOnNote" role="status"></div>
+                </div>
+                <span class="pl-switch"><input type="checkbox" role="switch" id="cockpitAlwaysOn" aria-describedby="cockpitAlwaysOnNote" disabled><span></span></span>
+              </div>
+              <div class="s-row">
+                <div class="s-copy">
+                  <div class="s-title" id="cockpitModeLabel">Codex в терминале</div>
+                  <div class="s-sub" id="cockpitRoute"></div>
+                </div>
+                <div class="seg" id="cockpitMode" role="group" aria-labelledby="cockpitModeLabel">
+                  <button type="button" data-mode="account" aria-pressed="false">Аккаунт</button>
+                  <button type="button" data-mode="gateway" aria-pressed="false">Шлюз Antidex</button>
+                </div>
+              </div>
+              <div class="s-row" id="cockpitPortRow" hidden>
+                <label class="s-copy" for="cockpitPort"><span class="s-title">Порт Antidex</span>
+                  <span class="s-sub">Только на этом компьютере</span></label>
+                <input type="number" class="mono" min="1024" max="65535" step="1" id="cockpitPort" required>
+                <button type="button" class="btn ghost" id="cockpitFree">Найти свободный</button>
+              </div>
+              <div class="s-row cockpit-cli">
+                <div class="s-copy">
+                  <div class="s-title">Запуск CLI через Cockpit</div>
+                  <div class="s-sub" id="cockpitCodexModel"></div>
+                  <div class="s-sub">Выбранная глубина сохранится при следующем запуске через Cockpit.</div>
+                </div>
+                <div class="cockpit-cli-actions">
+                  <label>Глубина GPT
+                    <select id="cockpitCodexEffort">
+                      <option value="">Не менять</option>
+                      <option value="low">low</option>
+                      <option value="medium">medium</option>
+                      <option value="high">high</option>
+                      <option value="xhigh">xhigh</option>
+                      <option value="max">max</option>
+                    </select>
+                  </label>
+                  <button type="button" class="btn primary" id="cockpitCodexLaunch" aria-describedby="cockpitCodexModel cockpitCliStatus">Codex CLI</button>
+                  <button type="button" class="btn" id="cockpitGoogleLaunch" aria-describedby="cockpitCliStatus">Antigravity CLI</button>
+                </div>
+                <div id="cockpitCliStatus" class="msg" role="status"></div>
+              </div>
+              <div class="s-row">
+                <div class="s-copy s-sub" id="cockpitHint">При смене режима Antidex сохранит копию config.toml. Открой новую сессию Codex после применения.</div>
+                <button type="button" class="btn primary" id="cockpitApply" disabled>Применить</button>
+              </div>
+            </div>
+            <div id="cockpitError" class="msg" role="status"></div>
+          </details>
+        </details>
+        <section id="shopGoogleCard" aria-labelledby="shopGoogleTitle">
+          <div class="shop-google-head">
+            <div class="shop-google-info">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+              <div class="s-copy">
+                <h2 class="s-title" id="shopGoogleTitle">Проверка Google (18+)</h2>
+                <div class="s-sub">Возраст 18+, тариф и готовность к Antigravity</div>
+              </div>
+            </div>
+            <button type="button" class="btn" id="shopGoogleCheck" aria-controls="shopGoogleResults" aria-describedby="shopGoogleStatus">Проверить</button>
+          </div>
+          <div class="shop-note" id="shopGoogleStatus" role="status" aria-atomic="true"></div>
+          <div id="shopGoogleResults" hidden></div>
+        </section>
+        <div class="seg shop-tabs" id="shopTabs" role="tablist" aria-label="Раздел инструментов" hidden>
+          <button type="button" role="tab" id="shopTab_parser" class="on" aria-selected="true" aria-controls="shopPane_parser">2FA и CDK</button>
+          <button type="button" role="tab" id="shopTab_orders" tabindex="-1" aria-selected="false" aria-controls="shopPane_orders">История</button>
+        </div>
+
+        <div class="shop-pane" id="shopPane_parser" role="tabpanel" aria-labelledby="shopTab_parser">
+          <div class="shop-entry" id="shopEntry">
+            <label for="shopInput">Данные аккаунта или CDK-ключ</label>
+            <textarea class="shop-input mono" id="shopInput" rows="2" placeholder="Вставь сообщение с данными аккаунта или перетащи текстовый файл" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-describedby="shopSummary" aria-keyshortcuts="Control+Enter Meta+Enter"></textarea>
+          </div>
+          <div class="shop-toolbar">
+            <button type="button" class="btn primary" id="shopParse" aria-controls="shopResults" disabled>Распознать</button>
+            <button type="button" class="btn" id="shopEdit" aria-controls="shopEntry" hidden>Изменить</button>
+            <input id="shopFile" type="file" accept=".txt,.csv,text/plain" multiple hidden>
+            <button type="button" class="btn" id="shopChoose" title="Выбрать текстовый файл" aria-label="Выбрать текстовый файл">
+              <svg class="icon" aria-hidden="true"><use href="#i-paperclip"/></svg>Файл
+            </button>
+            <button type="button" class="btn ghost" id="shopClear" disabled>Очистить</button>
+          </div>
+          <p class="shop-note" id="shopSummary" role="status">Данные обрабатываются локально на этом устройстве.</p>
+          <div class="settings" id="shopResults"></div>
+        </div>
+
+        <div class="shop-pane" id="shopPane_orders" role="tabpanel" aria-labelledby="shopTab_orders" hidden>
+          <div class="shop-toolbar">
+            <span class="shop-note" id="shopOrdersStatus" role="status"></span>
+            <button type="button" class="btn shop-refresh" id="shopOrdersRefresh" aria-label="Обновить историю">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"/></svg>Обновить
+            </button>
+          </div>
+          <div class="settings" id="shopOrdersList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-profile">
+      <div class="network-page">
+        <header class="p-head page-heading">
+          <h1 id="pName" tabindex="-1">Прокси</h1>
+          <div class="row-end" id="pActions" hidden>
+            <button type="button" class="btn ghost danger icon-btn" id="pDelete" title="Удалить профиль" aria-label="Удалить профиль"><svg class="icon" aria-hidden="true"><use href="#i-trash-2"/></svg></button>
+          </div>
+        </header>
+        <div class="settings" id="gate" hidden>
+          <div class="gate-brand" aria-hidden="true"><img src="brand/icon-48.png" alt=""><span>Antidex</span></div>
+          <div class="s-row">
+            <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+            <div class="s-copy"><div class="s-title" id="gateTitle"></div><div class="s-sub" id="gateText"></div></div>
+            <div class="row-end" id="gateActions"></div>
+          </div>
+          <div class="countries" id="gateCountries"></div>
+          <p class="gate-first">Аккаунта ещё нет? Он появится при первом входе</p>
+        </div>
+        <div class="msg" id="gateMsg" role="status" hidden></div>
+        <div class="settings" id="emptyState" hidden>
+          <div class="s-row">
+            <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></span>
+            <div class="s-copy s-title">Нет профиля</div>
+            <button type="button" class="btn primary" id="emptyNew">Новый профиль</button>
+          </div>
+        </div>
+        <div class="home-card" id="homeCard" data-state="off" role="status" aria-live="polite">
+          <span class="p-flag home-flag" id="homeFlag" data-flag="" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+          <div class="home-copy">
+            <div class="home-title" id="homeTitle">Проверяю прокси…</div>
+            <div class="home-sub" id="homeSub"></div>
+          </div>
+        </div>
+        <div class="mac-home" id="macHome" data-page="home" hidden>
+          <div class="mh-main" id="mhMain">
+          <div class="mh-power" id="mhPower" data-state="off">
+            <svg class="mh-wave" viewBox="0 0 560 148" preserveAspectRatio="none" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M-4 83C60 106 65 21 140 41S227 111 280 84C334 62 370 9 443 32S510 104 564 79"/>
+              <path d="M-4 83C60 100 67 28 141 46S227 106 280 83C335 65 371 18 443 37S510 100 564 79"/>
+              <path d="M-4 83C60 94 68 35 142 51S227 101 280 82C336 67 372 27 444 42S509 96 564 79"/>
+              <path d="M-4 83C60 88 70 43 143 56S227 96 280 80C337 70 372 37 444 47S509 92 564 79"/>
+              <path d="M-4 83C60 82 71 50 144 61S227 91 280 79C338 72 373 46 444 52S509 87 564 79"/>
+              <path d="M-4 83C60 76 73 57 145 66S227 86 280 78C339 75 374 55 445 57S509 83 564 79"/>
+              <path d="M-4 83C60 70 74 64 146 71S227 81 280 77C340 77 375 64 445 62S508 79 564 79"/>
+              <path d="M-4 83C61 65 76 72 148 76S227 76 280 76C342 80 376 74 446 67S508 75 564 79"/>
+              <path d="M-4 83C61 59 78 79 149 81S226 70 280 74C343 83 376 83 446 71S508 71 564 79"/>
+              <path d="M-4 83C61 53 79 86 150 86S226 65 280 73C344 85 377 92 446 76S507 67 564 79"/>
+              <path d="M-4 83C61 47 81 93 151 91S226 60 280 72C345 88 378 101 447 81S507 63 564 79"/>
+              <path d="M-4 83C61 41 82 100 152 96S226 55 280 71C346 90 379 110 447 86S507 58 564 79"/>
+              <path d="M-4 83C61 35 84 108 153 101S226 50 280 69C347 93 379 120 447 91S507 54 564 79"/>
+              <path d="M-4 83C61 29 85 115 154 106S226 45 280 68C348 95 380 129 448 96S506 50 564 79"/>
+              <path d="M-4 83C61 23 87 122 155 111S226 40 280 67C349 98 381 138 448 101S506 46 564 79"/>
+            </svg>
+            <div class="mh-throne" id="mhQuickAi">
+              <svg class="mh-king-crest" id="mhKingCape" viewBox="0 0 316 188" fill="none" aria-hidden="true">
+                <defs>
+                  <radialGradient id="mhCrestAura" cx="50%" cy="61%" r="44%">
+                    <stop offset="0%" stop-color="#D98F54" stop-opacity=".22"/>
+                    <stop offset="65%" stop-color="#8B5A32" stop-opacity=".06"/>
+                    <stop offset="100%" stop-color="#181715" stop-opacity="0"/>
+                  </radialGradient>
+                  <linearGradient id="mhAstroGold" gradientUnits="userSpaceOnUse" x1="36" y1="30" x2="280" y2="180">
+                    <stop offset="0%" stop-color="#E8B986" stop-opacity=".08"/>
+                    <stop offset="50%" stop-color="#F2CFA2" stop-opacity=".42"/>
+                    <stop offset="100%" stop-color="#E8B986" stop-opacity=".08"/>
+                  </linearGradient>
+                </defs>
+                <!-- Subtle brass astrolabe orbits (no shield) -->
+                <circle cx="158" cy="114" r="84" fill="url(#mhCrestAura)"/>
+                <circle cx="158" cy="114" r="70" stroke="url(#mhAstroGold)" stroke-width=".9"/>
+                <circle cx="158" cy="114" r="79" stroke="url(#mhAstroGold)" stroke-width=".75" stroke-dasharray="1.5 5"/>
+                <path d="M46 114 A112 112 0 0 1 270 114" stroke="url(#mhAstroGold)" stroke-width=".9" stroke-linecap="round"/>
+                <path d="M158 54 l2.5 3.2 -2.5 3.2 -2.5 -3.2 z" fill="#F2CFA2" fill-opacity=".55"/>
+                <path d="M74 114 l3.4 -2.2 3.4 2.2 -3.4 2.2 z" fill="#2CC99E" fill-opacity=".55"/>
+                <path d="M235.2 114 l3.4 -2.2 3.4 2.2 -3.4 2.2 z" fill="#9B8BFF" fill-opacity=".55"/>
+              </svg>
+              <button type="button" class="mh-ai-boss mh-ai-crown" id="mhAiClaude" data-ai="claude" aria-expanded="false" title="Claude" hidden>
+                <span class="mh-ai-glyph claude" aria-hidden="true">
+                  <svg viewBox="0 0 56 42" fill="none">
+                    <path d="M11 33L7 15l12 8 9-14 9 14 12-8-4 18H11z" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+                    <path d="M12 37.5h32" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    <circle cx="28" cy="5.5" r="2" fill="currentColor"/>
+                    <circle cx="7" cy="12.5" r="1.4" fill="currentColor" opacity=".8"/>
+                    <circle cx="49" cy="12.5" r="1.4" fill="currentColor" opacity=".8"/>
+                    <path fill="currentColor" d="M29.7 19.2l-1.4 2.9 2.9-1 .3.9-2.9.9 2.2 2.1-.6.7-2.2-2.2.5 3-.9.2-.5-3-1.9 2.4-.7-.6 1.9-2.4-3-.3.1-.9 3 .3-1.6-2.6.8-.5 1.6 2.6 1.4-2.9.8.4z"/>
+                  </svg>
+                </span>
+                <span class="mh-ai-title">Claude</span>
+              </button>
+              <button type="button" class="mh-ai-boss mh-ai-orb" id="mhAiCodex" data-ai="codex" aria-expanded="false" title="ChatGPT" hidden>
+                <span class="mh-ai-glyph chatgpt" aria-hidden="true">
+                  <svg viewBox="0 0 46 54" fill="none">
+                    <path d="M23 3v7M19.5 6.5h7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".85"/>
+                    <circle cx="23" cy="30" r="18.5" stroke="currentColor" stroke-opacity=".3" stroke-width="1"/>
+                    <circle cx="23" cy="30" r="15" fill="currentColor" fill-opacity=".09" stroke="currentColor" stroke-opacity=".85" stroke-width="1.3"/>
+                    <g transform="translate(13.4 20.4) scale(0.8)">
+                      <path fill="currentColor" d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9 5.98 5.98 0 0 0 4.5 2.01 6.06 6.06 0 0 0 5.77-4.2 5.98 5.98 0 0 0 4-2.9 6.06 6.06 0 0 0-.73-7.08zm-9.02 12.6a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.8.8 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5zm-9.66-4.13a4.47 4.47 0 0 1-.53-3.01l.14.08 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06l-4.84 2.79a4.5 4.5 0 0 1-6.14-1.64zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9zm16.6 3.86L13.1 8.36l2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.4-.65zm2.01-3.02l-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.8.8 0 0 0-.4.68zm1.1-2.37l2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5z"/>
+                    </g>
+                  </svg>
+                </span>
+                <span class="mh-ai-title">ChatGPT</span>
+              </button>
+              <button type="button" class="mh-dial" id="mhDial" aria-pressed="false" aria-label="Включить" aria-describedby="mhState mhHint"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg></button>
+              <button type="button" class="mh-ai-boss mh-ai-scepter" id="mhAiGemini" data-ai="gemini" aria-expanded="false" title="Gemini" hidden>
+                <span class="mh-ai-glyph gemini" aria-hidden="true">
+                  <svg viewBox="0 0 46 58" fill="none">
+                    <defs>
+                      <linearGradient id="mhGemGrad" gradientUnits="userSpaceOnUse" x1="12" y1="4" x2="34" y2="56">
+                        <stop offset="0%" stop-color="#60A5FA"/>
+                        <stop offset="48%" stop-color="#A78BFA"/>
+                        <stop offset="85%" stop-color="#E17A8C"/>
+                        <stop offset="100%" stop-color="#E17A8C" stop-opacity=".18"/>
+                      </linearGradient>
+                    </defs>
+                    <g class="mh-gem-mono">
+                      <path d="M23 26v29" stroke="currentColor" stroke-opacity=".75" stroke-width="1.7" stroke-linecap="round"/>
+                      <path d="M18.5 30.5h9M20 34.5h6" stroke="currentColor" stroke-opacity=".65" stroke-width="1.25" stroke-linecap="round"/>
+                      <path fill="currentColor" d="M23 3c1.1 7.2 5 11.1 12.2 12.2-7.2 1.1-11.1 5-12.2 12.2-1.1-7.2-5-11.1-12.2-12.2C18 14.1 21.9 10.2 23 3z"/>
+                    </g>
+                    <g class="mh-gem-color">
+                      <path d="M23 26v29" stroke="url(#mhGemGrad)" stroke-width="1.8" stroke-linecap="round"/>
+                      <path d="M18.5 30.5h9M20 34.5h6" stroke="url(#mhGemGrad)" stroke-width="1.3" stroke-linecap="round"/>
+                      <path fill="url(#mhGemGrad)" d="M23 3c1.1 7.2 5 11.1 12.2 12.2-7.2 1.1-11.1 5-12.2 12.2-1.1-7.2-5-11.1-12.2-12.2C18 14.1 21.9 10.2 23 3z"/>
+                    </g>
+                  </svg>
+                </span>
+                <span class="mh-ai-title">Gemini</span>
+              </button>
+            </div>
+            <div class="mh-ai-menu" id="mhAiMenu" role="menu" hidden></div>
+            <button type="button" class="mh-state" id="mhState" aria-haspopup="dialog" title="Проверка защиты"><span class="mh-dot" aria-hidden="true"></span><span id="mhStateText" role="status">Выключено</span></button>
+            <p class="mh-hint" id="mhHint" aria-live="polite"></p>
+            <div class="mh-down" id="mhDown" hidden>
+              <p class="mh-down-note"></p>
+              <button type="button" class="btn primary" id="mhRetry">Повторить</button>
+              <button type="button" class="mh-down-link" id="mhSupport">Написать в поддержку</button>
+            </div>
+          </div>
+          <div class="mh-country" id="mhCountry">
+            <span class="p-flag mh-flag" id="mhFlag" data-flag="" aria-hidden="true"></span>
+            <span class="mh-copy"><b id="mhName">Прокси</b><span id="mhSub"></span></span>
+          </div>
+          <section class="mh-proxy" id="mhProxy" data-route="off" aria-label="Проверка прокси">
+            <div class="mh-route" role="group" aria-label="Маршрут через прокси">
+              <span class="mh-stop">
+                <span class="mh-node"><svg class="icon" aria-hidden="true"><use href="#i-laptop"/></svg></span>
+                <span>Твой ПК</span>
+              </span>
+              <span class="mh-signal" aria-hidden="true"></span>
+              <span class="mh-stop mh-proxy-copy">
+                <span class="p-flag mh-proxy-flag mh-node" id="mhpFlag" data-flag="" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></span>
+                <b id="mhpWhere">Прокси</b>
+              </span>
+              <span class="mh-signal" aria-hidden="true"></span>
+              <span class="mh-stop">
+                <span class="mh-node"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg><svg class="icon mh-stamp" aria-hidden="true"><use href="#i-check"/></svg></span>
+                <span>Интернет</span>
+              </span>
+            </div>
+            <div class="mh-proxy-foot">
+              <span id="mhpMeta" role="status"></span>
+              <button type="button" class="btn mh-proxy-check" id="mhpCheck"><svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"/></svg>Проверить</button>
+            </div>
+          </section>
+          </div>
+          <section class="mh-work" aria-label="Где работать с Claude Code">
+            <div class="mh-page-head">
+              <h1 class="mh-page-title">Программы</h1>
+              <div class="mh-work-head">
+                <button type="button" class="mh-folder" id="mhFolder"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span id="mhFolderName">Домашняя папка</span></button>
+                <button type="button" class="mh-fold-all" id="mhFoldAll">Скрыть все</button>
+              </div>
+            </div>
+            <div class="mh-filters" id="mhFilters" role="group" aria-label="Какие программы показать" hidden>
+              <button type="button" data-filter="all" aria-pressed="true">Все<span></span></button>
+              <button type="button" data-filter="installed" aria-pressed="false">Установленные<span></span></button>
+              <button type="button" data-filter="apps" aria-pressed="false">Приложения<span></span></button>
+              <button type="button" data-filter="agents" aria-pressed="false">Агенты<span></span></button>
+            </div>
+            <section id="launchNetwork" class="launch-network" aria-label="Сеть и запуск программ" hidden>
+              <p role="status" id="launchSummary"></p>
+              <div class="launch-actions">
+                <button type="button" class="mh-chip primary" id="launchRetry">Повторить</button>
+                <button type="button" class="mh-chip" id="launchHelp" aria-expanded="false">Как настроить VPN</button>
+                <button type="button" class="mh-chip ghost" id="launchLog" aria-expanded="false">Диагностика</button>
+              </div>
+              <p id="launchAdvice" hidden></p>
+              <div id="launchEvents" hidden></div>
+            </section>
+            <p class="mh-page-hint" id="mhPageHint" role="status" aria-live="polite" hidden></p>
+            <button type="button" class="mh-browser" id="mhBrowser">
+              <span class="mh-app browser" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></span>
+              <span class="mh-row-text"><b>Браузер Antidex</b><span id="mhBrowserSub">claude.ai · отпечаток профиля</span></span>
+              <span class="mh-browser-go" id="mhBrowserGo" aria-hidden="true">Открыть</span>
+            </button>
+            <div class="mh-groups" id="mhEnvs"></div>
+            <p class="mh-sum" id="mhSum" aria-live="polite"></p>
+          </section>
+        </div>
+        <div class="home-actions" id="homeActions">
+          <button type="button" class="btn primary" id="homeBrowser"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg><span>Открыть браузер Antidex</span></button>
+          <button type="button" class="btn" id="homeCheck"><svg class="icon" aria-hidden="true"><use href="#i-search-check"/></svg><span>Быстрая проверка</span></button>
+        </div>
+        <p class="msg" id="homeMsg" role="status"></p>
+        <p class="home-tip" id="homeTip"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>Claude, ChatGPT и почту открывай в браузере Antidex или запускай десктопные ChatGPT и Telegram из раздела «Программы» — так сохраняются отпечаток, IP и часовой пояс профиля. <button type="button" class="link" id="homeTour">Как пользоваться</button></span></p>
+        <div class="settings" id="profileView" hidden>
+          <div class="s-row">
+            <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-network"/></svg></span>
+            <div class="s-copy"><div class="s-title">Прокси</div><div class="s-sub" id="pProxy"></div></div>
+          </div>
+          <div class="s-row">
+            <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></span>
+            <div class="s-copy">
+              <div class="s-title">Браузер</div>
+              <div class="s-sub" id="browserInfo" hidden></div>
+              <div class="s-sub" id="installText" role="status">Не скачан · около 1,3 ГБ</div>
+              <div class="bar" id="installBar" aria-hidden="true" hidden><i></i></div>
+              <div class="msg" id="pMsg" role="status"></div>
+            </div>
+            <button type="button" class="btn primary" id="installBtn">Скачать</button>
+            <button type="button" class="btn primary" id="pOpen" aria-label="Открыть браузер" aria-describedby="pMsg" hidden>Открыть</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-check" hidden>
+      <div class="network-page check-page">
+        <header class="p-head page-heading"><h1 id="checkHeading" tabindex="-1">Проверка</h1></header>
+        <p class="page-lead">Куда на самом деле выходят программы: адрес, страна и часовой пояс прокси, утечки мимо него.</p>
+        <div class="settings" id="checkCard">
+          <div id="checkOut">
+            <div class="s-row check-summary" id="checkSummary">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span>
+              <div class="s-copy" role="status">
+                <div class="s-title" id="checkStatus" tabindex="-1">Проверка ещё не запускалась</div>
+                <div class="s-sub" id="checkNote"></div>
+              </div>
+              <button type="button" class="btn ghost" id="runCheck" aria-label="Проверить выход прокси" aria-describedby="checkStatus checkNote" disabled>Проверить</button>
+            </div>
+            <dl class="check-details admin-only" id="checkDetails" hidden></dl>
+          </div>
+        </div>
+        <div class="settings-group admin-only">
+          <h2>Для команды</h2>
+          <section class="settings admin-only" id="diagnostics" aria-labelledby="diagTitle">
+            <div class="s-row diag-header">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-list-checks"/></svg></span>
+              <div class="s-copy">
+                <div class="s-title" id="diagTitle">Диагностика</div>
+                <div class="s-sub" id="diagProfile">Сначала создай или выбери профиль.</div>
+                <div class="msg" id="diagMessage" role="status"></div>
+              </div>
+              <div class="row-actions diag-actions">
+                <button class="btn ghost" id="diagCopy" disabled>Скопировать отчёт для поддержки</button>
+                <button class="btn primary" id="diagRun" disabled>Проверить</button>
+              </div>
+            </div>
+            <div id="diagResults"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-phone" hidden>
+      <div class="network-page phone-page">
+        <header class="p-head page-heading"><h1 id="phoneHeading" tabindex="-1">Телефон</h1></header>
+        <p class="page-lead">Агенты работают на этом компьютере через прокси, а с телефона ты ими управляешь в приложении T3 Code из App Store или Google Play.</p>
+        <div class="settings">
+          <div class="s-row">
+            <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-laptop"/></svg></span>
+            <div class="s-copy"><div class="s-title">T3 Code на компьютере</div><div class="s-sub" id="phoneApp" role="status">Проверяю…</div></div>
+            <button type="button" class="btn ghost" id="phoneInstall" hidden>Поставить</button>
+          </div>
+          <div class="s-row">
+            <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg></span>
+            <div class="s-copy"><div class="s-title">Связь через Antidex</div><div class="s-sub" id="phoneLink" role="status">Выключена</div></div>
+            <button type="button" class="btn ghost" id="phoneLinkToggle" hidden>Включить</button>
+            <button type="button" class="btn primary" id="phonePair" hidden>Привязать телефон</button>
+          </div>
+          <div class="phone-qr" id="phoneQr" hidden>
+            <div class="phone-qr-code" id="phoneQrCode"></div>
+            <p class="s-sub">Открой T3 Code на телефоне и отсканируй код. Он действует 10 минут.</p>
+          </div>
+        </div>
+        <div class="settings-group" id="phoneDevicesGroup" hidden>
+          <h2>Привязанные телефоны</h2>
+          <div class="settings" id="phoneDevices"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-settings" hidden>
+      <div class="settings-page">
+        <header class="page-heading settings-heading"><button type="button" class="side-ib settings-back" id="settingsBack" title="Назад (Esc)" aria-label="Назад"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg></button><h1>Настройки</h1></header>
+
+
+        <section class="settings-group ccfg" id="xcodeCard" aria-labelledby="xcodeHeading" hidden>
+          <h2 id="xcodeHeading" tabindex="-1">Xcode</h2>
+          <div class="settings">
+            <div class="s-row">
+              <div class="s-copy">
+                <div class="msg" id="xcodeStatus" role="status"></div>
+                <div class="s-sub">Разреши инструменты внешним агентам в Xcode → Settings → Intelligence.</div>
+                <div class="msg" id="xcodeMsg" role="status"></div>
+              </div>
+            </div>
+            <div class="s-row ccfg-actions" data-xcode-agent="claude">
+              <div class="s-copy s-title">Claude Code</div>
+              <button class="btn" data-xcode-connect disabled>Подключить</button>
+              <button class="btn ghost" disabled>Отключить</button>
+            </div>
+            <div class="s-row ccfg-actions" data-xcode-agent="codex">
+              <div class="s-copy s-title">Codex</div>
+              <button class="btn" data-xcode-connect disabled>Подключить</button>
+              <button class="btn ghost" disabled>Отключить</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="settings-group general-setting">
+          <h2>Интерфейс</h2>
+          <div class="settings">
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></span>
+              <div class="s-copy"><div class="s-title" id="themeLabel">Тема</div></div>
+              <div class="seg" id="theme" role="group" aria-labelledby="themeLabel"><button data-v="graphite">Графит</button><button data-v="mono">Чёрная</button><button data-v="light">Светлая</button><button data-v="system">Система</button></div>
+            </div>
+            <div class="s-row" id="autostartRow" hidden>
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></span>
+              <div class="s-copy"><label class="s-title" for="autostart">Запускать вместе с Windows</label><div class="msg" id="autostartMsg" role="status"></div></div>
+              <span class="pl-switch"><input type="checkbox" role="switch" id="autostart" disabled><span></span></span>
+            </div>
+          </div>
+        </div>
+        <div class="settings-group general-setting">
+          <h2>Аккаунт и поддержка</h2>
+          <div class="settings">
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-circle-user-round"/></svg></span>
+              <div class="s-copy"><div class="s-title">Аккаунт</div><div class="s-sub">Выйти на этом компьютере. Подписка остаётся.</div><div class="msg" id="logoutMsg" role="status"></div></div>
+              <button class="btn ghost danger" id="logoutBtn">Выйти</button>
+            </div>
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-file-text"/></svg></span>
+              <div class="s-copy"><div class="s-title">Правила пользования</div><div class="s-sub">Что можно и чего нельзя с подпиской и прокси</div></div>
+              <button type="button" class="btn" data-rules-open>Открыть</button>
+            </div>
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-file-text"/></svg></span>
+              <div class="s-copy"><div class="s-title">Юридические документы</div><div class="s-sub">Оферта, персональные данные, возвраты и cookie. Доступны без интернета.</div></div>
+              <button type="button" class="btn" data-legal="offer" aria-label="Открыть юридические документы">Открыть</button>
+            </div>
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg></span>
+              <div class="s-copy"><div class="s-title">Краткий экскурс</div><div class="s-sub">Как пользоваться Antidex за минуту</div></div>
+              <button type="button" class="btn" data-tour-open>Открыть</button>
+            </div>
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg></span>
+              <div class="s-copy"><div class="s-title">Поддержка</div><div class="s-sub">Что-то не работает? Напиши нам: соберём отчёт без личных данных и откроем чат с ботом.</div></div>
+              <button type="button" class="btn ghost" id="supportOpen" aria-label="Написать в поддержку">Написать</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-group general-setting">
+          <h2>О программе</h2>
+          <div class="settings">
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-circle-arrow-up"/></svg></span>
+              <div class="s-copy"><div class="s-title">Обновления</div><div class="s-sub" id="updateInfo" role="status">Ставятся сами: при запуске или когда закрываешь приложение.</div></div>
+              <div class="row-actions">
+                <button type="button" class="btn ghost" id="updateCheck">Проверить</button>
+                <button type="button" class="btn primary" id="updateInstall" hidden>Перезапустить и обновить</button>
+              </div>
+            </div>
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span>
+              <div class="s-copy"><div class="s-title">О программе</div><div class="s-sub">Прокси, строгий режим и антидетект-браузер для твоих программ. <span id="verInfo"></span></div></div>
+              <button class="btn ghost" id="whatsNewBtn">Что нового</button>
+            </div>
+            <div class="s-row" id="diskRow">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-hard-drive"/></svg></span>
+              <div class="s-copy"><div class="s-title">Место на диске</div><div class="s-sub" id="diskInfo" role="status">Считаю…</div></div>
+              <button type="button" class="btn ghost" id="diskClean" hidden>Освободить место</button>
+            </div>
+          </div>
+        </div>
+        <details class="settings-advanced" id="settingsAdvanced">
+          <summary class="settings"><span class="s-row s-title">Дополнительно<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></span></summary>
+          <div class="settings-sections" id="advancedSettings">
+        <section class="settings-group" id="goSettings" aria-labelledby="goSettingsHeading" hidden>
+              <h2 id="goSettingsHeading">Защита Claude</h2>
+              <div class="settings">
+                <div class="s-row">
+                  <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+                  <div class="s-copy"><div class="s-title">Включена</div><div class="s-sub">Claude выходит в сеть только через прокси профиля: в терминале, редакторе и браузере. Запущенный мимо Antidex — не выйдет никуда</div></div>
+                  <button type="button" class="btn ghost danger" id="goRemove">Снять</button>
+                </div>
+              </div>
+              <p class="msg" id="goRemoveMsg" role="status"></p>
+              <div class="settings admin-only" id="profileSettings">
+                <div class="s-row">
+                  <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-trash-2"/></svg></span>
+                  <div class="s-copy"><div class="s-title">Удалить профиль</div><div class="s-sub">Вместе с его куками и историей браузера. Antidex спросит ещё раз</div></div>
+                  <button type="button" class="btn ghost danger" id="profileDelete">Удалить</button>
+                </div>
+              </div>
+              <div class="settings" id="cageSettings" hidden>
+                <div class="s-row">
+                  <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+                  <div class="s-copy"><div class="s-title">Клетка для Claude</div><div class="s-sub">Отдельный Debian, из которого Claude Code выходит только через прокси профиля</div></div>
+                  <button type="button" class="btn ghost danger" id="cageRemove">Удалить</button>
+                </div>
+              </div>
+              <p class="msg" id="cageRemoveMsg" role="status"></p>
+        </section>
+            <div class="settings" id="developerSettings">
+              <div class="s-row">
+                <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-code-xml"/></svg></span>
+                <div class="s-copy"><div class="s-title" id="devModeLabel">Режим разработчика</div><div class="s-sub admin-only">Свой прокси в новых профилях</div><div class="s-sub user-only">Доступен в сборке для команды</div></div>
+                <div class="seg" id="devMode" role="group" aria-labelledby="devModeLabel"><button data-v="0" disabled>Выкл</button><button data-v="1" disabled>Вкл</button></div>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+    </div>
+  </main>
+  <aside id="storageNotice" aria-label="Cookie и локальное хранилище" hidden>
+    <span>Мы используем cookie и локальное хранилище.
+      <button type="button" class="legal-link" data-legal="cookies">Подробнее</button></span>
+    <button type="button" class="btn primary" id="storageAccept">Принять</button>
+  </aside>
+</div>
+
+<dialog class="dialog legal-dialog" id="legalReader" aria-label="Юридические документы" closedby="any">
+  <header>
+    <select id="legalSelect" aria-label="Выбрать документ"></select>
+    <button type="button" class="btn ghost icon-btn" id="legalClose" aria-label="Закрыть" autofocus><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </header>
+  <div class="legal-scroll" tabindex="0">
+    <span class="muted small">Antidex · Юридические документы</span>
+    <article id="legalArticle"></article>
+  </div>
+</dialog>
+<dialog class="dialog legal-dialog" id="loginConsent" aria-labelledby="consentTitle">
+  <h2 id="consentTitle">Вход через Telegram</h2>
+  <div class="consent-choice">
+    <input type="checkbox" id="acceptTerms" required autocomplete="off">
+    <div><label for="acceptTerms">Принимаю оферту и правила пользования</label>
+      <button type="button" class="legal-link" data-legal="offer">Оферта</button> ·
+      <button type="button" class="legal-link" data-legal="rules">Правила и возвраты</button>
+    </div>
+  </div>
+  <div class="consent-choice">
+    <input type="checkbox" id="acceptData" required autocomplete="off">
+    <div><label for="acceptData">Даю согласие на обработку персональных данных по 152-ФЗ</label>
+      <button type="button" class="legal-link" data-legal="consent">Согласие</button> ·
+      <button type="button" class="legal-link" data-legal="privacy">Политика обработки данных</button>
+    </div>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="btn ghost" id="consentCancel">Отмена</button>
+    <button type="button" class="btn primary" id="consentContinue" disabled>Открыть Telegram</button>
+  </div>
+</dialog>
+
+<div class="modal" id="whatsNew" hidden>
+  <div class="dialog news" role="dialog" aria-modal="true" aria-labelledby="newsTitle">
+    <header class="dialog-heading"><span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-circle-arrow-up"/></svg></span><h2 id="newsTitle">Что нового <span class="muted" id="newsVer"></span></h2></header>
+    <div class="news-body" id="newsBody" tabindex="0"></div>
+    <div class="row-end"><button class="btn primary" id="newsClose">Понятно</button></div>
+  </div>
+</div>
+<dialog class="dialog account-panel" id="accountPanel" aria-labelledby="accountTitle" closedby="any"></dialog>
+<div class="modal" id="rulesMemo" hidden>
+  <div class="dialog news" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <header class="dialog-heading"><span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-file-text"/></svg></span><h2 id="rulesTitle">Правила пользования</h2></header>
+    <article class="news-body rules-body" id="rulesBody" tabindex="0">
+      <p>На общем прокси сидит до 5 человек, и все выходят в интернет с одного IP. Если кто-то нарушает правила, сервисы
+банят адрес — и страдают все соседи. Эти правила берегут и твои аккаунты, и чужие.</p>
+      <ol>
+        <li><strong>Один аккаунт — один профиль.</strong> Заходи в Claude, ChatGPT, Google и другие сервисы всегда из одного профиля
+   и одной страны. Не прыгай между странами ради одного аккаунта.</li>
+        <li><strong>Не регистрируй аккаунты пачками.</strong> Много новых аккаунтов с одного IP — первое, за что банят.</li>
+        <li><strong>Не включай поверх Antidex другой VPN или прокси.</strong> Сервис увидит смену адреса и может заблокировать вход.</li>
+        <li><strong>Входи в аккаунты только через Antidex.</strong> Если зайти напрямую, сервис увидит твой настоящий IP и страну.</li>
+        <li><strong>Включай строгий режим (щит) для важных программ.</strong> Тогда программа не выйдет в интернет мимо прокси.</li>
+        <li><strong>Не передавай доступ другим.</strong> Чужие действия попадут на общий IP. Для своей команды есть тариф Team:
+   владелец сам решает, кто делит прокси.</li>
+        <li><strong>Запрещено:</strong> спам и массовые рассылки, накрутки, торренты, перебор паролей, мошенничество. За это доступ
+   отключается без возврата денег.</li>
+        <li><strong>Если сервис показал капчу или «подозрительную активность»</strong> — не повторяй попытки подряд. Напиши в
+   поддержку: проверим IP и при необходимости перенесём тебя на чистый.</li>
+        <li><strong>Для аккаунтов, которыми особенно дорожишь</strong> (Claude Max, рабочие), бери Individual — личный IP только для тебя.</li>
+      </ol>
+    </article>
+    <div class="row-end"><button type="button" class="btn primary" id="rulesClose">Понятно</button></div>
+  </div>
+</div>
+<div class="modal" id="tourModal" hidden>
+  <div class="dialog tour" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourText">
+    <span class="tour-art" aria-hidden="true"><span class="feature-icon tour-icon" id="tourIcon"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></span></span>
+    <h2 id="tourTitle"></h2>
+    <p class="tour-text" id="tourText"></p>
+    <div class="tour-dots" id="tourDots" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="row-end tour-actions">
+      <button type="button" class="btn ghost" id="tourSkip">Пропустить</button>
+      <button type="button" class="btn" id="tourBack" hidden>Назад</button>
+      <button type="button" class="btn primary" id="tourNext" data-dialog-focus>Далее</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="supportModal" hidden>
+  <div class="dialog support" role="dialog" aria-modal="true" aria-labelledby="supportTitle">
+    <header class="dialog-heading"><span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg></span><h2 id="supportTitle">Написать в поддержку</h2></header>
+    <p class="muted small" data-shortcut-copy>Мы откроем чат с нашим ботом в Telegram. Опиши там, что случилось, и вставь этот отчёт (Ctrl+V). В нём только версии и коды ошибок: без IP, почты, паролей и путей к файлам.</p>
+    <textarea id="supportReport" class="mono" rows="9" readonly spellcheck="false"></textarea>
+    <div class="msg" id="supportMsg" role="status"></div>
+    <div class="row-end support-actions">
+      <button type="button" class="btn ghost" id="supportClose">Отмена</button>
+      <button type="button" class="btn primary" id="supportGo" disabled>Скопировать и открыть Telegram</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="programCard" hidden>
+  <div class="dialog program-card" role="dialog" aria-modal="true" aria-labelledby="pcName">
+    <header class="pc-head">
+      <span class="mh-app letter pc-app" id="pcApp" aria-hidden="true"></span>
+      <div class="pc-title"><h2 id="pcName"></h2><p class="pc-status" id="pcStatus">Запускается через прокси профиля</p></div>
+      <button type="button" class="window-btn pc-close" id="programCardClose" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="settings pc-rows">
+      <div class="s-row" id="pcStrictRow">
+        <div class="s-copy"><div class="s-title">Строгий режим — без прокси нет сети</div><div class="s-sub" id="pcStrictSub">Брандмауэр Windows не пустит программу в интернет мимо прокси</div></div>
+        <span class="pl-switch"><input type="checkbox" role="switch" id="pcStrict" aria-label="Строгий режим"><span></span></span>
+      </div>
+      <div class="s-row">
+        <div class="s-copy"><div class="s-title">Ссылки входа открываются в браузере Antidex</div><div class="s-sub" id="pcLinksSub" hidden></div></div>
+        <button type="button" class="btn ghost" id="pcLinks"></button>
+      </div>
+      <div class="s-row" id="pcShortcutRow">
+        <div class="s-copy" title="Запускает программу через Antidex, с проверкой выхода"><div class="s-title">Ярлыки Windows</div><div class="s-sub" id="pcShortcutNote"></div></div>
+        <button type="button" class="btn ghost" id="pcShortcut" disabled>Проверяю…</button>
+      </div>
+    </div>
+    <p class="msg" id="pcMsg" role="status"></p>
+    <button type="button" class="btn primary pc-launch" id="pcLaunch">Запустить через прокси</button>
+  </div>
+</div>
+<div class="modal" id="checksSheet" hidden>
+  <div class="dialog checks-sheet" role="dialog" aria-modal="true" aria-labelledby="checksTitle">
+    <header class="checks-head"><h2 id="checksTitle">Проверка защиты</h2></header>
+    <p class="checks-sum" id="checksSum" role="status">Проверяю…</p>
+    <ul class="checks-list" id="checksList" aria-live="polite"></ul>
+    <div class="row-end checks-actions">
+      <button type="button" class="btn ghost" id="checksCopy" title="Скопировать отчёт для поддержки: только коды проверок, без адресов">Копировать отчёт</button>
+      <button type="button" class="btn" id="checksRun">Перепроверить</button>
+      <button type="button" class="btn primary" id="checksClose">Готово</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="cageRemoveConfirm" hidden>
+  <div class="dialog cage-confirm" role="alertdialog" aria-modal="true" aria-labelledby="cageRemoveTitle" aria-describedby="cageRemoveText">
+    <h2 id="cageRemoveTitle">Удалить WSL-клетку для Claude?</h2>
+    <p id="cageRemoveText">Все процессы внутри клетки будут остановлены, а все её файлы безвозвратно удалены.</p>
+    <div class="row-end">
+      <button type="button" class="btn ghost" id="cageRemoveNo" data-dialog-focus>Отмена</button>
+      <button type="button" class="btn ghost danger" id="cageRemoveYes">Удалить клетку</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="cageConfirm" hidden>
+  <div class="dialog cage-confirm" role="dialog" aria-modal="true" aria-labelledby="cageConfirmTitle" aria-describedby="cageConfirmText">
+    <h2 id="cageConfirmTitle">Создать клетку для Claude?</h2>
+    <p id="cageConfirmText">Antidex скачает Debian через прокси и проверит его, создаст отдельную машину WSL, закроет в ней сеть и поставит Claude Code официальным установщиком. Выйти в интернет из клетки можно будет только через прокси профиля.</p>
+    <ul class="cage-confirm-facts"><li>5–10 минут</li><li>около 1 ГБ на диске</li><li>Windows может попросить права администратора для правила брандмауэра</li></ul>
+    <div class="row-end"><button type="button" class="btn ghost" id="cageConfirmNo">Отмена</button><button type="button" class="btn primary" id="cageConfirmYes" data-dialog-focus>Создать клетку</button></div>
+  </div>
+</div>
+<div class="modal" id="linksHelp" hidden>
+  <div class="dialog links-help" role="dialog" aria-modal="true" aria-labelledby="linksHelpTitle">
+    <header class="links-head"><h2 id="linksHelpTitle">Ссылки входа</h2>
+      <p class="links-lead">Вход в Google, Claude и ChatGPT из программ откроется в браузере Antidex — с тем же IP, что и у программы.</p></header>
+    <ol class="links-steps">
+      <li><span class="links-step-icon" aria-hidden="true"><svg class="icon"><use href="#i-sliders-horizontal"/></svg></span><span>Включи переключатель «Ссылки входа → браузер Antidex» в списке программ.</span></li>
+      <li><span class="links-step-icon" aria-hidden="true"><svg class="icon"><use href="#i-layout-grid"/></svg></span><span>В настройках Windows выбери Antidex для http и https или нажми «Установить по умолчанию».</span></li>
+      <li><span class="links-step-icon" aria-hidden="true"><svg class="icon"><use href="#i-external-link"/></svg></span><span>Готово: вход из программ, запущенных через Antidex, откроется в его браузере, а остальные ссылки — как раньше.</span></li>
+    </ol>
+    <p class="muted small">Запускай программу из Antidex или через подключённый ярлык. Вернуть как было: выключи переключатель и выбери прежний браузер в настройках Windows.</p>
+    <div class="row-end"><button type="button" class="btn primary" id="linksHelpClose">Понятно</button></div>
+  </div>
+</div>
+<div class="modal" id="modal" hidden>
+  <form class="dialog" id="profileForm" role="dialog" aria-modal="true" aria-labelledby="newProfileTitle">
+    <header class="dialog-heading"><span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></span><h2 id="newProfileTitle">Новый профиль</h2></header>
+    <label>Название<input id="fName" placeholder="Например, Работа" aria-describedby="fMsg"></label>
+    <p class="muted small">Профиль — отдельный браузер со своими куками и отпечатком. Прокси берётся из твоей подписки.</p>
+    <details class="dev admin-only" id="devBox"><summary>Свой прокси (для разработки)</summary>
+      <label>Прокси<input id="fProxy" class="mono" placeholder="host:port:логин:пароль" autocomplete="off" spellcheck="false"></label>
+    </details>
+    <div class="msg" id="fMsg" role="status"></div>
+    <div class="dialog-actions"><button type="button" class="btn ghost" id="fCancel">Отмена</button><button type="submit" class="btn primary" id="fSave">Создать</button></div>
+  </form>
+</div>
+
+<div class="modal admin-only" id="appsPicker" hidden>
+  <div class="dialog apps-picker" role="dialog" aria-labelledby="appsPickerTitle">
+    <header class="dialog-heading"><span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-layout-grid"/></svg></span><h2 id="appsPickerTitle">Добавить приложение</h2></header>
+    <div class="apps-search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="appsSearch" type="search" placeholder="Найти программу" aria-label="Найти программу" autocomplete="off" spellcheck="false"></div>
+    <div class="apps-grid" id="appsGrid" aria-label="Программы из меню «Пуск»"></div>
+    <p class="muted small apps-grid-state" id="appsGridState" role="status"></p>
+    <div class="msg" id="appsPickMsg"></div>
+    <div class="dialog-actions"><button class="btn ghost apps-browse" id="appsBrowse"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Выбрать файл вручную…</button><button class="btn ghost" id="appsPickerClose">Отмена</button></div>
+  </div>
+</div>
+
+<dialog id="commandPalette" class="command-dialog" aria-label="Палитра команд">
+  <div class="command-head">
+    <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+    <input id="commandQuery" type="search" role="combobox" aria-controls="commandItems" aria-expanded="false" aria-autocomplete="list" aria-label="Поиск команд" placeholder="Введите команду…" autocomplete="off" autofocus>
+    <button type="button" class="command-close" id="commandClose" aria-label="Закрыть палитру команд" title="Закрыть (Esc)"><kbd>Esc</kbd></button>
+  </div>
+  <div class="command-items" id="commandItems" role="listbox"></div>
+  <footer class="command-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> Выбор</span><span><kbd>Enter</kbd> Открыть</span></footer>
+</dialog>
+<script src="legal-docs.js"></script>
+<script src="app.js"></script>
+<script src="legal.js"></script>
+<script src="account.js"></script>
+<script src="window-chrome.js"></script>
+<script src="apps.js"></script>
+<script src="shell.js"></script>
+<script src="connect.js"></script>
+<script src="cockpit.js"></script>
+<script src="home.js"></script>
+<script src="brand-icons.js"></script>
+<script src="claude-go.js"></script>
+<script src="phone.js"></script>
+<script src="tour.js"></script>
+<script src="shop-accounts.js"></script>
+<script src="commands.js"></script>
+</body>
+</html>

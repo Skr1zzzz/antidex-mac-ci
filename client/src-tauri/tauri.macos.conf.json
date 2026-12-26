@@ -1,0 +1,23 @@
+{
+  "build": {
+    "beforeBuildCommand": "python3 ../scripts/pack_browser.py"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Antidex",
+        "width": 440,
+        "height": 740,
+        "minWidth": 400,
+        "minHeight": 440,
+        "decorations": true,
+        "resizable": true
+      }
+    ]
+  },
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "resources": { "macos-resources": "browser-bundle" },
+    "macOS": { "minimumSystemVersion": "14.0" }
+  }
+}

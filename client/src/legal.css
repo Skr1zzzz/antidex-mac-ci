@@ -1,0 +1,54 @@
+#storageNotice {
+  position: fixed; inset: auto 12px 12px; z-index: 20; margin-inline: auto;
+  display: flex; align-items: center; gap: 14px; width: min(520px, calc(100% - 24px));
+  padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--popover); box-shadow: var(--shadow-popover); color: var(--text);
+  font-size: var(--type-sm); line-height: 1.5; overflow-wrap: anywhere;
+}
+#storageAccept { flex: none; margin-left: auto; }
+#storageNotice span { min-width: 0; }
+.app:has(+ .legal-dialog[open]) #storageNotice { visibility: hidden; }
+/* Keep the sign-in hint above the notice even at the 400 × 440 minimum. */
+@media (max-height: 540px) {
+  :root[data-go][data-edition="user"] #gate[data-kind="login"] .gate-brand { margin-bottom: 8px; }
+  :root[data-go][data-edition="user"] #gate[data-kind="login"] #gateActions { margin-top: 6px; gap: 8px; }
+  :root[data-go][data-edition="user"] #gate[data-kind="login"] #gateTitle { font-size: 34px; }
+  :root[data-go][data-edition="user"] body.signin #gateMsg { margin-top: 0; }
+}
+.legal-link {
+  padding: 0; border: 0; background: none; color: var(--accent); text-align: left;
+  text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px;
+}
+.legal-link:hover { color: var(--text); }
+.legal-dialog:not([open]) { display: none; }
+.legal-dialog::backdrop { background: var(--scrim); }
+.legal-dialog { max-width: calc(100% - 32px); color: var(--text); }
+#legalReader {
+  width: 680px; max-height: min(800px, calc(100dvh - 32px)); padding: 0; gap: 0; overflow: hidden;
+}
+#legalReader header {
+  display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line);
+}
+#legalSelect {
+  min-width: 0; flex: 1; text-overflow: ellipsis; font-size: var(--type-ui);
+  min-height: 34px; padding: 4px 8px; border-radius: var(--radius-control); background: var(--well);
+}
+.legal-scroll {
+  min-height: 0; overflow: auto; overscroll-behavior: contain; padding: clamp(16px, 4vw, 32px);
+  overflow-wrap: anywhere; user-select: text; line-height: 1.6;
+}
+.legal-scroll:focus-visible { outline-offset: -2px; }
+#legalArticle h1 { margin: .4em 0 .8em; font-size: var(--type-dialog); }
+#legalArticle h2 { margin: 1.4em 0 .6em; font-size: var(--type-section); }
+#legalArticle p + p { margin-top: .75em; }
+#legalArticle :is(ul, ol) { padding-left: 1.4em; }
+#legalArticle li + li { margin-top: .5em; }
+.legal-table { overflow: auto; margin-block: 12px; }
+.legal-table table { min-width: 470px; border-collapse: collapse; font-size: var(--type-ui); }
+.legal-table :is(th, td) { border: 1px solid var(--line); padding: 8px; text-align: left; vertical-align: top; }
+.legal-table th { background: var(--well); }
+#loginConsent { gap: 18px; }
+.consent-choice { display: flex; gap: 10px; font-size: var(--type-sm); color: var(--sub); }
+.consent-choice input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; cursor: pointer; }
+.consent-choice label { display: block; margin-bottom: 4px; cursor: pointer; color: var(--text); font-size: var(--type-body); }
+

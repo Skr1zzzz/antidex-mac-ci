@@ -1,0 +1,125 @@
+#acct { width: 100%; text-align: left; }
+#acct:hover { background: var(--hover); border-color: var(--line-strong); }
+#acct .plan-sub { display: block; }
+#acct > .icon { margin-inline-start: auto; color: var(--sub); --icon-size: 13px; }
+
+.account-panel {
+  width: min(440px, calc(100% - 32px)); max-height: min(680px, calc(100dvh - 32px));
+  gap: 0; padding: 0; overflow: hidden; color: var(--text);
+}
+.account-panel:not([open]) { display: none; }
+.account-panel::backdrop { background: var(--scrim); }
+.account-heading, .account-row, .account-proxy-copy, .account-actions, .account-footer, .account-link {
+  display: flex; align-items: center;
+}
+.account-heading { gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.account-heading h2 { font-size: var(--type-section); }
+.account-heading .plan-icon { width: 36px; height: 36px; margin: 0; --icon-size: 22px; }
+#accountBack .icon { transform: rotate(180deg); }
+.account-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.account-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 18px; }
+.account-section { padding: 10px 0; }
+.account-section:not([hidden]) ~ .account-section { border-top: 1px solid var(--line); }
+.account-row { gap: 8px; }
+.account-section h3 { margin: 0; }
+.account-actions { gap: 4px; }
+.account-panel .btn { flex: none; }
+.account-panel .btn.ghost { color: var(--sub); }
+.account-panel .btn.ghost:hover:not([aria-disabled="true"]) { color: var(--text); }
+.account-panel .btn.danger { color: var(--danger); }
+#accountPlanStatus { margin-top: 2px; }
+#accountPlanStatus.account-grace { color: var(--warn); }
+#accountRemaining {
+  display: block; appearance: none; width: 100%; height: 3px; margin-top: 9px;
+  border: 0; border-radius: var(--radius-sm); background: var(--soft);
+}
+#accountRemaining::-webkit-progress-bar { background: transparent; }
+#accountRemaining::-webkit-progress-value { background: var(--accent); border-radius: inherit; }
+#accountRemaining.account-grace::-webkit-progress-value { background: var(--warn); }
+
+.account-proxy-copy { gap: 8px; }
+.account-proxy-copy .p-flag { width: 24px; height: 24px; font-size: var(--type-xs); }
+.account-proxy-copy .p-flag img { width: 24px; height: 24px; }
+.account-team-proxy {
+  margin-top: 6px; padding: 6px 10px 8px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius-control);
+}
+.account-seat { min-height: 29px; font-size: var(--type-ui); }
+.account-seat .btn { min-height: 28px; font-size: var(--type-sm); }
+.account-panel .account-vacancies { margin-top: 3px; }
+.account-invite:empty { display: none; }
+.account-invite { margin-top: 7px; }
+.account-link { gap: 4px; }
+.account-panel .account-link input { flex: 1; min-height: 30px; font-size: var(--type-xs); }
+
+#accountOffers {
+  padding: 0; margin: 0; min-inline-size: 0; border: 1px solid var(--line);
+  border-radius: var(--radius-control); background: var(--panel);
+}
+.account-panel .account-offer {
+  display: flex; align-items: center; gap: 9px; padding: 6px 10px; color: var(--text); cursor: pointer;
+}
+.account-offer + .account-offer { border-top: 1px solid var(--line); }
+.account-offer:hover, .account-offer:has(:checked) { background: var(--hover); }
+.account-offer:first-child { border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.account-offer:last-child { border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
+.account-offer:only-child { border-radius: var(--radius-sm); }
+.account-panel .account-offer input { min-height: auto; margin: 0; }
+.account-price { margin-inline-start: auto; font-size: var(--type-ui); white-space: nowrap; }
+.account-purchase-country {
+  display: grid; grid-template-columns: minmax(115px, 1fr) minmax(0, 1.85fr);
+  align-items: center; gap: 8px; margin-top: 10px;
+}
+.account-purchase-country select {
+  width: 100%; min-width: 0; min-height: 32px; padding: 4px 7px;
+  color: var(--text); background: var(--well); border: 1px solid var(--line);
+  border-radius: var(--radius-control); font-size: var(--type-sm);
+}
+.account-waitlist { margin-top: 10px; }
+.account-checkout { justify-content: flex-end; margin-top: 10px; }
+.account-panel #accountProxyQuantity { display: flex; align-items: center; gap: 8px; margin-inline-end: auto; }
+.account-panel #accountProxyCount { width: 66px; min-height: 32px; }
+.account-country-list { padding: 0; }
+.account-country-list button[aria-disabled="true"] { opacity: .48; cursor: default; }
+#accountMessage { padding: 0 18px 10px; }
+#accountMessage:empty { display: none; }
+.account-footer { gap: 2px; flex-wrap: wrap; padding: 8px 10px; border-top: 1px solid var(--line); }
+#accountLogout { margin-inline-start: auto; }
+
+/* screen 10 of the design: «Аккаунт» as the title, the person under it, the subscription in a card (name · until,
+   the days bar, «Осталось N дней», «Продлить»), then a list of rows with icons */
+.account-heading { border-bottom: 0; padding: 18px 20px 4px; }
+.account-heading h2 { font-size: 24px; letter-spacing: -.01em; }
+.account-scroll { padding: 0 20px; }
+.account-who { display: flex; align-items: center; gap: 12px; padding: 10px 0 14px; }
+.account-who .plan-icon { width: 44px; height: 44px; margin: 0; flex: none; --icon-size: 22px; }
+.account-name { display: block; font-size: 16px; font-weight: 600; }
+.account-who .account-name[hidden] { display: none; }
+.account-section:not([hidden]) ~ .account-section { border-top: 0; }
+.account-plan { display: grid; gap: 0; padding: 16px 18px; border-radius: 14px; background: var(--fill); }
+.account-plan-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; font-size: 16px; }
+.account-plan-until { color: var(--sub); font-weight: 450; font-size: 14px; }
+.account-plan-until::before { content: "· "; }
+.account-plan-until[hidden] { display: none; }
+.account-plan #accountRemaining { height: 6px; margin-top: 14px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.account-plan #accountRemaining::-webkit-progress-value { border-radius: 3px; }
+.account-plan #accountPlanStatus { margin-top: 8px; }
+.account-plan #accountPlanStatus[hidden] { display: none; }
+.account-plan .account-actions { margin-top: 14px; }
+.account-plan #accountRenew { min-height: 34px; padding-inline: 18px; }
+.account-row-icon { display: grid; place-items: center; width: 20px; color: var(--sub); --icon-size: 18px; flex: none; }
+#accountDevices { gap: 12px; margin-top: 8px; padding: 10px 14px; border-radius: 12px; background: var(--fill); }
+#accountDevices[hidden] { display: none; }
+.account-footer { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; padding: 8px 20px 20px; border-top: 0; }
+.account-footer .btn { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px;
+  background: var(--fill); color: var(--text); font-weight: 500; }
+.account-footer .btn[hidden] { display: none; }
+.account-footer .btn > span { flex: 1; text-align: left; }
+.account-footer .btn .icon { --icon-size: 18px; color: var(--sub); }
+.account-footer .btn .icon:last-child:not(:first-child) { --icon-size: 15px; }
+.account-footer .btn:hover:not([aria-disabled="true"]) { background: var(--hover); color: var(--text); }
+.account-footer .btn.danger { color: var(--text); }
+#accountLogout { margin-inline-start: 0; }
+.account-panel.is-guest .account-footer { flex-direction: row; justify-content: center; }
+.account-panel.is-guest .account-footer .btn { background: none; min-height: 28px; }
+.account-panel.is-guest .account-footer .btn .icon { display: none; }

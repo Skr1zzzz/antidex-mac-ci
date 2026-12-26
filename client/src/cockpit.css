@@ -1,0 +1,79 @@
+/* CLI controls shared by AI tools and Settings. */
+.cockpit-cli-actions {
+  display: grid; grid-template-columns: auto minmax(0, .85fr) minmax(0, 1.15fr);
+  gap: 8px; width: 100%; min-width: 0;
+}
+.cockpit-cli-actions label {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  min-width: 0; color: var(--sub); font-size: var(--type-sm);
+}
+.cockpit-cli-actions select {
+  min-width: 0; max-width: 100%; min-height: 32px; padding: 4px 8px;
+  background: var(--well); color: var(--text); border: 1px solid var(--line);
+  border-radius: var(--radius-control); font-size: var(--type-ui); cursor: pointer;
+}
+.cockpit-cli-actions select:disabled { cursor: progress; }
+:is(#cockpitCard, .shop-gateway) .cockpit-cli-actions .btn {
+  min-width: 0; min-height: 32px; padding-inline: 8px; white-space: normal;
+  text-align: center; text-wrap: balance; overflow-wrap: anywhere;
+}
+@container (max-width: 670px) {
+  .cockpit-cli-actions { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+  .cockpit-cli-actions label { grid-column: 1 / -1; }
+  .cockpit-cli-actions select { flex: 1 1 105px; }
+}
+@container (max-width: 440px) {
+  .cockpit-cli-actions { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
+
+/* Account section in Settings. */
+#cockpitCard { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+#cockpitCard .s-row { flex-wrap: wrap; }
+#cockpitCard .s-copy { flex-basis: 185px; }
+#cockpitCard .cockpit-group > summary .s-copy { flex-basis: 0; }
+#cockpitCard .msg { margin: 0 2px; }
+#cockpitCard .cockpit-cli .msg { flex-basis: 100%; min-width: 0; margin: 0; }
+#cockpitCard .s-copy > span { display: block; }
+#cockpitCard .ready, #cockpitCard .cockpit-active { color: var(--ok); }
+#cockpitCard .cockpit-active { font-size: var(--type-ui); font-weight: 600; }
+#cockpitCard .depleted { color: var(--danger); }
+#cockpitCard[aria-busy="true"] { cursor: progress; }
+#cockpitCard .cockpit-auto { display: flex; flex-wrap: wrap; gap: 12px; }
+#cockpitCard .cockpit-auto label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+#cockpitCard input[type="checkbox"]:not([role="switch"]) { width: 16px; height: 16px; accent-color: var(--accent); }
+.cockpit-advanced { margin-top: 6px; }
+.cockpit-advanced > summary {
+  cursor: pointer; list-style: none; padding: 6px 2px;
+  color: var(--sub); font-size: var(--type-sm); font-weight: 500;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.cockpit-advanced > summary:hover { color: var(--text); }
+.cockpit-advanced > summary::before { content: '▸'; font-size: 11px; transition: transform .15s; }
+.cockpit-advanced[open] > summary::before { transform: rotate(90deg); }
+.cockpit-advanced > .settings { margin-top: 6px; }
+#cockpitPort { width: 96px; padding: 6px 9px; color: var(--text); background: var(--well);
+  border: 1px solid var(--line); border-radius: var(--radius-control); }
+#cockpitGroups:empty { display: none; }
+.cockpit-group + .cockpit-group, .cockpit-account { border-top: 1px solid var(--line); }
+.cockpit-group > summary { cursor: pointer; list-style: none; }
+.cockpit-group > summary:hover { background: var(--hover); border-radius: var(--radius-control); }
+.cockpit-group .cockpit-chevron { color: var(--sub); font-size: 19px; line-height: 1; }
+.cockpit-group[open] .cockpit-chevron { rotate: 180deg; }
+#cockpitGroups .msg:not(:empty) { padding: 0 14px 10px; }
+.cockpit-account { align-items: flex-start; }
+.cockpit-account .cockpit-email { font-size: var(--type-ui); font-weight: 600; user-select: text; }
+.cockpit-id { color: var(--sub); font-size: var(--type-sm); margin-top: 3px; }
+.cockpit-id summary { cursor: pointer; width: fit-content; }
+.cockpit-id .mono { user-select: text; }
+.cockpit-windows { display: grid; gap: 3px; margin-top: 7px; color: var(--sub); font-size: var(--type-sm); font-variant-numeric: tabular-nums; }
+.cockpit-window { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; }
+.cockpit-window > :first-child { min-width: 104px; color: var(--text); }
+.cockpit-window progress { width: 68px; height: 5px; border: 0; appearance: none; }
+.cockpit-window progress::-webkit-progress-bar { border-radius: 6px; background: var(--line); }
+.cockpit-window progress::-webkit-progress-value { border-radius: 6px; background: var(--accent); }
+.cockpit-window .s-sub { margin: 0; }
+@container (max-width: 460px) {
+  #cockpitCard .s-row:not(summary) > .s-copy { flex-basis: 100%; }
+  #cockpitCard .s-row > .btn { white-space: normal; }
+  #cockpitCard .s-row.cockpit-account > .s-copy { flex-basis: 100%; }
+}

@@ -1,0 +1,105 @@
+[package]
+name = "anon-client"
+version = "0.43.4"
+edition = "2021"
+description = "Antidex: proxy + antidetect browser client"
+
+# The executable only forwards to the library. Keep tests in the library harness.
+[[bin]]
+name = "anon-client"
+path = "src/main.rs"
+test = false
+
+[lib]
+name = "anon_client_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
+# Send the local Hub request over the exact TCP connection whose owner was checked.
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+futures-util = "0.3"
+sha2 = "0.10"
+hex = "0.4"
+dunce = "1"
+tempfile = "3"
+base64 = "0.22"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+
+uuid = { version = "1", features = ["v4"] }
+anyhow = "1"
+regex = "1.10"
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+# Native confirmation after the user signs into the private diagnostic window.
+rfd = { version = "0.17", default-features = false, features = ["common-controls-v6"] }
+# device token in Windows Credential Manager / macOS Keychain (account.rs)
+keyring = { version = "3", features = ["windows-native", "apple-native"] }
+tauri-plugin-notification = "2"
+# auto-update: signed installer from our server (updater.rs)
+tauri-plugin-updater = "2"
+# The plugin's configure_client callback takes reqwest 0.13's redirect policy.
+updater-http = { package = "reqwest", version = "0.13", default-features = false }
+# PNG encoding: exe icons (installed.rs, Windows)
+png = "0.18"
+# where a connection to our server stops (netprobe.rs): the same TLS stack reqwest already uses (ring, no aws-lc)
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "1"
+# The phone link pins its own CA. FRP v1 also wraps the control stream inside TLS.
+rustls-pemfile = "2"
+tokio-util = { version = "0.7", features = ["compat", "rt"] }
+md-5 = "0.10"
+aes = "0.8"
+pbkdf2 = "0.12"
+sha1 = "0.10"
+getrandom = "0.3"
+zeroize = "1"
+
+[target.'cfg(windows)'.dependencies]
+# Local Responses endpoint, lossless Codex settings and Cockpit's encrypted account files.
+hyper = { version = "1", features = ["server"] }
+toml_edit = "0.25"
+ring = "0.17"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+tauri = { version = "2", features = ["tray-icon"] }
+# installed programs for the «Приложения» picker: Start Menu shortcuts and exe icons (installed.rs)
+lnk = "0.6"
+windows = { version = "0.62", features = ["Win32_UI_Shell", "Win32_System_Com", "Win32_Storage_FileSystem"] }
+window-vibrancy = "0.8.1"
+# Win32: Mica, the firewall helper and process lists (connect.rs), tray and autostart, exe icons, Job Objects for
+# bounded helper commands (process.rs)
+windows-sys = { version = "0.61", features = ["Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Storage_FileSystem", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_NetworkManagement_IpHelper", "Win32_Security_Credentials", "Win32_System_Registry", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Controls", "Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_DataExchange", "Win32_System_Memory"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+plist = "1"
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
+tokio = { version = "1", features = ["test-util"] }
+plist = "1"
+dom_query = { version = "0.30", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+# kill the whole process group of a bounded helper command (process.rs; the counterpart of the Windows Job Object)
+libc = "0.2"
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "unwind"
+debug = false

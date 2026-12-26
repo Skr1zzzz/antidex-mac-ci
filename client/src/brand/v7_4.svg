@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Antidex · Keyhole × Terminal A · v7_4</title>
+  <style>
+    @media (max-width: 48px) {
+      .rim { stroke-width: 1.6 }
+      .mark { stroke-width: 5.333333 }
+    }
+    @media (max-width: 24px) {
+      .rim { stroke-width: 2.4 }
+      .mark { display: none }
+      .tray { display: inline }
+    }
+  </style>
+  <rect class="rim" x="8" y="8" width="112" height="112" rx="16" fill="#000" stroke="#D8D8DC" stroke-width="1.2"/>
+  <g fill="none" stroke="#FFF" stroke-linecap="round" stroke-linejoin="round">
+    <g class="mark" stroke-width="4.25">
+      <path d="M47.7361 68 57.75 47 A13.25 13.25 0 1 1 70.25 47 L80.2639 68"/>
+      <path d="M30 67 47 84 30 101 M59 80 H85.9861111 L96 101"/>
+    </g>
+    <g class="tray" display="none" stroke-width="8">
+      <path d="M48.3571429 60 56.5 44 A13.25 13.25 0 1 1 71.5 44 L79.6428571 60"/>
+      <path d="M28 68 44 84 28 100 M60 76 H87.7857143 L100 100"/>
+    </g>
+  </g>
+</svg>

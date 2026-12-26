@@ -1,0 +1,128 @@
+name: macos-release
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: Build edition (user or admin)
+        type: choice
+        default: user
+        options: [user, admin]
+      arches:
+        description: Target macOS architectures
+        type: choice
+        default: both
+        options: [both, aarch64, x86_64]
+
+# Builds unsigned macOS updater bundles (.dmg + .app.tar.gz) on GitHub runners.
+# The Tauri minisign private key never enters CI: download these artifacts onto
+# the Windows release machine and run `python scripts/release.py --mac-gh-run <id> --upload n213`.
+jobs:
+  build-aarch64:
+    if: inputs.arches == 'both' || inputs.arches == 'aarch64'
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      EDITION: ${{ inputs.edition }}
+      ARCH: aarch64
+      TRIPLE: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: client/src-tauri
+      - name: Test with an unlocked scratch Keychain
+        working-directory: client/src-tauri
+        env:
+          CARGO_INCREMENTAL: 0
+        run: |
+          keychain="$RUNNER_TEMP/antidex-test.keychain-db"
+          security create-keychain -p '' "$keychain"
+          security default-keychain -d user -s "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p '' "$keychain"
+          cargo test --lib --locked -j 2
+      - name: Install frontend dependencies
+        working-directory: client
+        run: npm ci
+      - name: Build macOS .app and .dmg with Camoufox
+        working-directory: client
+        env:
+          CARGO_INCREMENTAL: 0
+          ANON_EDITION: ${{ inputs.edition }}
+          APPLE_SIGNING_IDENTITY: '-'
+        run: npx tauri build --ci --target aarch64-apple-darwin -- --locked -j 2
+      - name: Package updater archive (.app.tar.gz) and metadata
+        run: python3 scripts/mac_package.py
+      - name: Upload macOS release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: antidex-mac-${{ inputs.edition }}-aarch64
+          path: dist-mac/antidex-mac-${{ inputs.edition }}-aarch64
+          if-no-files-found: error
+          compression-level: 0
+
+  build-x86_64:
+    if: inputs.arches == 'both' || inputs.arches == 'x86_64'
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      EDITION: ${{ inputs.edition }}
+      ARCH: x86_64
+      TRIPLE: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: client/src-tauri
+      - name: Test with an unlocked scratch Keychain
+        working-directory: client/src-tauri
+        env:
+          CARGO_INCREMENTAL: 0
+        run: |
+          keychain="$RUNNER_TEMP/antidex-test.keychain-db"
+          security create-keychain -p '' "$keychain"
+          security default-keychain -d user -s "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p '' "$keychain"
+          cargo test --lib --locked -j 2
+      - name: Install frontend dependencies
+        working-directory: client
+        run: npm ci
+      - name: Build macOS .app and .dmg with Camoufox
+        working-directory: client
+        env:
+          CARGO_INCREMENTAL: 0
+          ANON_EDITION: ${{ inputs.edition }}
+          APPLE_SIGNING_IDENTITY: '-'
+        run: npx tauri build --ci --target x86_64-apple-darwin -- --locked -j 2
+      - name: Package updater archive (.app.tar.gz) and metadata
+        run: python3 scripts/mac_package.py
+      - name: Upload macOS release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: antidex-mac-${{ inputs.edition }}-x86_64
+          path: dist-mac/antidex-mac-${{ inputs.edition }}-x86_64
+          if-no-files-found: error
+          compression-level: 0
