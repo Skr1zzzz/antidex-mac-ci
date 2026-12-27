@@ -14,11 +14,15 @@ pub struct Installed {
     pub icon: Option<String>,
 }
 
+#[cfg(windows)]
 const MAX_APPS: usize = 400;
+#[cfg(windows)]
 const MAX_DEPTH: usize = 4;
+#[cfg(windows)]
 const ICON_PX: u32 = 48;
 
 /// Uninstallers and helper shortcuts are noise in a «run through the proxy» list.
+#[cfg(any(windows, test))]
 fn is_noise(name: &str) -> bool {
     let n = name.to_lowercase();
     ["uninstall", "uninst", "удалить", "удаление", "deinstall"].iter().any(|w| n.contains(w))

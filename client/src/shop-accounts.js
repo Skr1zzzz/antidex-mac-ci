@@ -8,7 +8,6 @@
   const summary = $('shopSummary');
   const redeemBtn = $('shopRedeemKey');
   const cockpit = $('shopOpenCockpit');
-  const cockpitFocus = $('shopCockpitFocus');
   const gateway = window.cockpitGateway;
   const cockpitBox = $('shopCockpitBox');
   const cockpitStatus = $('shopCockpitStatus');
@@ -22,6 +21,10 @@
   const googleCheck = $('shopGoogleCheck');
   const googleStatus = $('shopGoogleStatus');
   const googleResults = $('shopGoogleResults');
+  const googleStep = $('shopGoogleStep');
+  const googleInstruction = $('shopGoogleInstruction');
+  const googleReady = $('shopGoogleReady');
+  const googleCancel = $('shopGoogleCancel');
   const activatedCdks = new Set();
   const checkedCdkSteps = new Map();
   let pane = 'parser';
@@ -537,16 +540,47 @@
     ['ready', 'Готов к Antigravity'],
     ['trial', 'Пробное предложение'],
     ['blocked_age', 'Нужно подтвердить 18+'],
-    ['free_tier', 'Starter Quota (free)'],
+    ['free_tier', 'Starter Quota'],
   ]);
 
+  let googleSession = null, googleListener = null;
+  const closedMessage = 'Окно браузера закрыто. Запусти проверку заново.';
+
+  async function cancelGoogle(sessionId) {
+    try { await invoke('google_check_cancel', { sessionId }); }
+    catch { /* A closed or expired session may already have been removed. */ }
+  }
+
+  function endStep() {
+    clearTimeout(googleSession?.timer);
+    googleSession = null;
+    googleStep.hidden = true;
+    googleInstruction.textContent = '';
+    googleCheck.hidden = false;
+    busy(googleCheck, false);
+  }
+
   function resetGoogle() {
+    const session = googleSession;
     ++googleRevision;
     googleProfile = profileId();
     googleResults.hidden = true;
     googleResults.replaceChildren();
     note(googleStatus);
-    busy(googleCheck, false);
+    endStep();
+    if (session?.phase === 'waiting') return cancelGoogle(session.id);
+  }
+
+  function googleClosed({ payload }) {
+    const session = googleSession;
+    if (!session) return;
+    if (session.phase === 'opening') {
+      // The window can close before the command returns its session ID.
+      session.closed.add(payload.session_id);
+    } else if (session.phase === 'waiting' && session.id === payload.session_id) {
+      endStep();
+      note(googleStatus, closedMessage);
+    }
   }
 
   function googleAction(label, url, isCurrent, email) {
@@ -563,51 +597,42 @@
     return actions;
   }
 
-  function googleIdentity(acc, cockpitPlan = acc.cockpit_plan) {
-    const identity = node('div', 'shop-google-identity');
-    identity.append(node('bdi', 's-title', acc.email));
-    if (typeof acc.in_cockpit === 'boolean') {
-      const plan = typeof cockpitPlan === 'string' ? cockpitPlan.trim() : '';
-      const label = acc.in_cockpit ? 'В шлюзе Cockpit' + (plan ? ' · ' + plan : '') : 'Не найден в Cockpit';
-      const badge = node('span', 'shop-google-badge', label);
-      badge.dataset.inCockpit = String(acc.in_cockpit);
-      identity.append(badge);
-    }
-    return identity;
-  }
-
-  function googleRow(acc, isCurrent, cockpitPlan) {
+  function googleRow(acc, isCurrent) {
     const item = node('div', 'shop-google-row');
     const head = node('div', 'shop-google-head');
     const limited = acc.age_status === 'verified' && acc.limited18 === true;
     const badge = node('span', 'shop-google-badge', limited ? 'Ограничение Google One 18+'
       : googleVerdicts.get(acc.verdict) || 'Требует проверки');
-    badge.dataset.verdict = acc.verdict;
-    head.append(googleIdentity(acc, cockpitPlan), badge);
+    badge.dataset.verdict = limited ? 'limited' : acc.verdict;
+    head.append(node('bdi', 's-title', acc.email), badge);
     const age = limited ? 'Возраст подтверждён, но Google One ещё ограничивает ИИ'
       : acc.age_status === 'verified' ? 'Возраст 18+ подтверждён'
-      : acc.age_status === 'required' ? 'Возраст не подтверждён' : 'Статус 18+ неизвестен';
-    const details = [age, acc.plan, acc.subscription].filter(Boolean);
-    item.append(head, node('div', 'shop-note', details.join(' · ')));
-    if (acc.issues?.length) {
-      const issues = node('ul', 'shop-google-issues');
-      for (const issue of acc.issues) issues.append(node('li', '', issue));
-      item.append(issues);
-    }
+      : acc.age_status === 'required' ? '' : 'Статус 18+ неизвестен';
+    const details = [age, acc.plan || acc.subscription || (acc.in_cockpit && acc.cockpit_plan)].filter(Boolean);
+    item.append(head);
+    if (details.length) item.append(node('div', 'shop-note', details.join(' · ')));
     // Never carry an account index from the temporary profile into the regular browser.
-    if (acc.verify_url === 'https://myaccount.google.com/age-verification' && acc.email) {
-      const label = limited ? 'Проверить статус 18+' : 'Подтвердить 18+';
-      item.append(googleAction(label, new URL(acc.verify_url), isCurrent, acc.email));
+    if (acc.age_status !== 'verified' && acc.verdict === 'blocked_age' && acc.email
+        && acc.verify_url === 'https://myaccount.google.com/age-verification') {
+      item.append(googleAction('Подтвердить 18+', new URL(acc.verify_url), isCurrent, acc.email));
     }
     return item;
   }
 
-  function discoveredGoogleRow(acc, isCurrent) {
-    const item = node('li', 'shop-google-discovered-row');
-    const copy = node('div', 'shop-google-discovered-copy');
-    copy.append(googleIdentity(acc), node('div', 'shop-note', acc.source));
-    item.append(copy);
-    if (acc.in_cockpit !== true) {
+  function discoveredGoogle(discovered, isCurrent) {
+    const details = node('details', 'shop-google-details');
+    const list = node('ul', 'shop-google-discovered');
+    details.append(node('summary', '', 'Найдено на этом ПК · ' + discovered.length), list);
+    for (const acc of discovered) {
+      const row = node('li', 'shop-google-discovered-row');
+      const copy = node('div', 'shop-google-discovered-copy');
+      copy.append(node('bdi', 's-title', acc.email), node('div', 'shop-note', acc.source));
+      const badge = node('span', 'shop-google-badge', acc.in_cockpit ? 'В Cockpit' : 'Не в Cockpit');
+      badge.dataset.inCockpit = String(acc.in_cockpit);
+      row.append(copy, badge);
+      list.append(row);
+    }
+    if (discovered.some(acc => !acc.in_cockpit)) {
       const status = node('div', 'shop-note');
       status.setAttribute('role', 'status');
       const open = button('Открыть Cockpit Tools', async btn => {
@@ -629,41 +654,31 @@
           busy(btn, false);
         }
       }, '', 'play');
-      open.setAttribute('aria-label', 'Открыть Cockpit Tools для ' + acc.email);
-      copy.append(status);
-      item.append(open);
+      details.append(open, status);
     }
-    return item;
+    return details;
   }
 
   function renderGoogleReport({ accounts, discovered, hub, note: message, local_only: localOnly }, isCurrent) {
-    if (!Array.isArray(accounts)) throw new Error();
-    if (discovered != null && !Array.isArray(discovered)) throw new Error();
+    if (!Array.isArray(accounts) || (discovered != null && !Array.isArray(discovered))) throw new Error();
     const rows = document.createDocumentFragment();
-    if (hub) {
-      const tier = hub.user_tier_name || hub.user_tier || 'тариф неизвестен';
-      const summary = [`Antigravity Hub: ${tier}`, `моделей: ${hub.models}`, hub.email].filter(Boolean);
-      rows.append(node('div', 'shop-google-hub', summary.join(' · ')));
-    }
+    note(googleStatus);
     if (accounts.length) {
-      for (const acc of accounts) {
-        const plan = acc.cockpit_plan ?? discovered?.find(
-          local => local.in_cockpit && emailKey(local.email) === emailKey(acc.email)
-        )?.cockpit_plan;
-        rows.append(googleRow(acc, isCurrent, plan));
-      }
-      note(googleStatus, message || `Проверено аккаунтов · ${accounts.length}`);
+      for (const acc of accounts) rows.append(googleRow(acc, isCurrent));
     } else {
-      note(googleStatus, message || 'В браузере профиля нет активных сессий Google.');
-      if (!localOnly) rows.append(googleAction('Войти в Google', new URL('https://accounts.google.com/'), isCurrent));
+      if (hub) {
+        const tier = hub.user_tier_name || hub.user_tier || 'Тариф неизвестен';
+        const n = hub.models;
+        const models = n % 100 >= 11 && n % 100 <= 14 ? 'моделей'
+          : n % 10 === 1 ? 'модель' : [2, 3, 4].includes(n % 10) ? 'модели' : 'моделей';
+        rows.append(node('div', 'shop-google-hub', `Antigravity Hub · ${tier} · ${n} ${models}`));
+      }
+      if (localOnly) note(googleStatus, message || 'Показаны только локальные данные. Статус 18+ не проверен.');
+      else rows.append(node('div', 'shop-note', 'В открытом окне браузера не было активного входа Google. Войди и нажми «Проверить», чтобы узнать статус 18+.'));
     }
-    if (discovered?.length) {
-      const list = node('ul', 'shop-google-discovered');
-      for (const acc of discovered) list.append(discoveredGoogleRow(acc, isCurrent));
-      rows.append(node('h3', 'shop-google-discovered-title', 'Найдено на этом ПК (браузеры и Cockpit)'), list);
-    }
+    if (discovered?.length) rows.append(discoveredGoogle(discovered, isCurrent));
     googleResults.replaceChildren(rows);
-    googleResults.hidden = !!localOnly && !hub && !discovered?.length;
+    googleResults.hidden = !!localOnly && !accounts.length && !hub && !discovered?.length;
   }
 
   function googleCheckError(error) {
@@ -681,23 +696,82 @@
   }
 
   googleCheck.onclick = async () => {
-    if (googleCheck.disabled) return;
+    if (googleCheck.disabled || googleSession) return;
     resetGoogle();
     const id = googleProfile;
-    if (!id) return note(googleStatus, 'Сначала выбери профиль и настрой подключение в разделе «Прокси».', 'error');
-    const request = googleRevision;
-    const owner = accountKey();
+    if (!id) return note(googleStatus, 'Сначала выбери профиль и настрой подключение в разделе «Прокси».');
+    const request = googleRevision, owner = accountKey();
     const isCurrent = () => request === googleRevision && id === profileId() && owner === accountKey();
+    const session = googleSession = { phase: 'opening', closed: new Set(), isCurrent };
     busy(googleCheck, true);
-    note(googleStatus, 'Проверяем Google-аккаунты через прокси профиля…');
+    note(googleStatus, 'Открываю браузер Antidex…');
     try {
-      const report = await invoke('google_account_check', { id });
-      if (isCurrent()) renderGoogleReport(report, isCurrent);
+      await (googleListener ??= listen('google-check:closed', googleClosed).catch(error => {
+        googleListener = null;
+        throw error;
+      }));
+      if (!isCurrent()) return;
+      const result = await invoke('google_check_open', { id });
+      if (!isCurrent()) return cancelGoogle(result.session_id);
+      session.id = result.session_id;
+      session.phase = 'waiting';
+      if (session.closed.has(session.id)) {
+        endStep();
+        return note(googleStatus, closedMessage);
+      }
+      session.local = !result.browser_opened;
+      session.note = result.note;
+      // The backend expires idle sessions without a manual-close event.
+      session.timer = setTimeout(() => {
+        if (googleSession !== session || session.phase !== 'waiting') return;
+        resetGoogle();
+        note(googleStatus, 'Время ожидания истекло. Запусти проверку заново.');
+      }, 5 * 60_000);
+      googleInstruction.textContent = session.local
+        ? result.note || 'Не удалось открыть браузер. Можно посмотреть данные с этого компьютера.'
+        : 'Войди в нужный Google-аккаунт в открывшемся окне браузера Antidex, затем нажми кнопку ниже.';
+      googleReady.textContent = session.local ? 'Показать локальные данные' : 'Готово — проверить';
+      googleCancel.hidden = session.local;
+      googleStep.hidden = false;
+      googleCheck.hidden = true;
+      note(googleStatus);
+      googleReady.focus({ preventScroll: true });
     } catch (error) {
-      if (isCurrent()) note(googleStatus, googleCheckError(error), 'error');
+      if (!isCurrent()) return;
+      endStep();
+      note(googleStatus, googleCheckError(error), 'error');
+    }
+  };
+
+  googleCancel.onclick = () => {
+    if (googleSession?.phase !== 'waiting') return;
+    const pending = resetGoogle();
+    googleCheck.focus({ preventScroll: true });
+    return pending;
+  };
+
+  googleReady.onclick = async () => {
+    const session = googleSession;
+    if (session?.phase !== 'waiting' || !session.isCurrent()) return;
+    session.phase = 'running';
+    clearTimeout(session.timer);
+    googleStep.hidden = true;
+    note(googleStatus, session.local ? 'Собираю локальные данные…' : 'Проверяю аккаунты Google…');
+    try {
+      const report = await invoke('google_check_run', { sessionId: session.id });
+      if (!session.isCurrent()) return;
+      if (session.local) {
+        report.local_only = true;
+        report.note ||= session.note;
+      }
+      renderGoogleReport(report, session.isCurrent);
+    } catch (error) {
+      if (session.isCurrent()) note(googleStatus, googleCheckError(error), 'error');
     } finally {
-      if (isCurrent()) busy(googleCheck, false);
-      else if (request === googleRevision) resetGoogle();
+      if (googleSession === session) {
+        endStep();
+        if (!view.hidden) googleCheck.focus({ preventScroll: true });
+      }
     }
   };
 
@@ -733,7 +807,6 @@
     const id = isWindows ? profileId() : null;
     if (gatewayProfile !== id) {
       gatewayProfile = id;
-      cockpitFocus.hidden = true;
       note(cliStatus);
       note(gatewayStatus, 'Проверяем шлюз…');
     }
@@ -753,7 +826,8 @@
           ? ['Готово · через прокси профиля', window.cockpitGateway.modelInfo(s)].filter(Boolean).join(' · ')
           : s.running && !s.profile_matches ? 'Cockpit открыт вне выбранного профиля'
           : ['Cockpit запустится сам при открытии CLI', window.cockpitGateway.modelInfo(s)].filter(Boolean).join(' · ');
-      note(gatewayStatus, summary, error ? 'error' : (ready ? 'ok' : ''));
+      const providerNote = !error && !s.error && s.provider_note;
+      note(gatewayStatus, providerNote || summary, error ? 'error' : (ready && !providerNote ? 'ok' : ''));
     } catch {
       if (request === gatewayScan) note(gatewayStatus, 'Не удалось проверить шлюз. Проверь Cockpit Tools.', 'error');
     } finally {
@@ -844,11 +918,6 @@
   }
 
   cockpitRetry.onclick = () => scanCockpit(true);
-  cockpitFocus.onclick = async () => {
-    busy(cockpitFocus, true);
-    if (await gateway.focus()) cockpitFocus.hidden = true;
-    busy(cockpitFocus, false);
-  };
   cockpit.onclick = () => launchCockpit();
   async function launchCockpit(report) {
     const id = profileId();
@@ -1096,7 +1165,7 @@
     const cancelBtn = button('Отмена', () => {
       if (activeLogin?.key === key && loginRows.get(key)?.cancelBtn === cancelBtn) return cancelLogin(activeLogin);
     }, 'ghost danger');
-    const focusBtn = button('Открыть Cockpit', async b => {
+    const focusBtn = button('Показать окно', async b => {
       if (b.hidden || b.disabled || loginRows.get(key)?.focusBtn !== b) return;
       const owner = activeLogin?.key === key ? activeLogin : loginResults.get(key);
       busy(b, true);

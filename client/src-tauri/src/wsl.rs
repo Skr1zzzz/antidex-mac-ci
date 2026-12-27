@@ -77,6 +77,7 @@ pub fn available(r: &dyn Runner) -> bool {
     r.run(&["--status"], None).is_ok_and(|o| o.ok)
 }
 
+#[cfg(windows)]
 pub fn exists(r: &dyn Runner, name: &str) -> bool {
     try_exists(r, name).unwrap_or(false)
 }

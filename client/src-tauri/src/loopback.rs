@@ -53,9 +53,8 @@ struct Owner {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum CallbackOwner {
     Mac(Owner),
+    #[cfg(not(target_os = "macos"))]
     Profile { profile: String, relay: u16, pid: Option<u32> },
-    #[cfg(test)]
-    Any,
 }
 
 struct Awaited {
@@ -80,14 +79,12 @@ impl Awaited {
         match &self.owner {
             CallbackOwner::Mac(owner) => owner.profile == profile && owner.relay == relay && owner.pid == pid,
             // Windows also validates CLI process trees and WSL ownership in callback_listens.
+            #[cfg(not(target_os = "macos"))]
             CallbackOwner::Profile { profile: expected, relay: expected_relay, pid: expected_pid } => {
-                !cfg!(target_os = "macos")
-                    && expected == profile
+                expected == profile
                     && *expected_relay == relay
                     && *expected_pid == Some(pid)
             }
-            #[cfg(test)]
-            CallbackOwner::Any => !cfg!(target_os = "macos"),
         }
     }
 }
@@ -113,6 +110,7 @@ fn listener_pid(pids: &[u32]) -> Option<u32> {
 }
 
 /// The loopback `redirect_uri` of a sign-in link: its port and path, when it is `http://127.0.0.1|localhost:<port>/…`.
+#[cfg(test)]
 pub fn redirect_target(url: &str) -> Option<(u16, String)> {
     redirect_in(&reqwest::Url::parse(url).ok()?)
 }
@@ -128,14 +126,14 @@ fn redirect_in(link: &reqwest::Url) -> Option<(u16, String)> {
     Some((back.port().filter(|p| *p != 0)?, back.path().to_string()))
 }
 
-/// Bind a sign-in loopback callback to its originating profile and exact relay port.
-/// On macOS the listener PID/profile/relay is still resolved from the running process itself.
+/// Exercise the Windows callback check with a single relay per profile.
+#[cfg(all(windows, test))]
 pub fn await_callback_for_profile(url: &str, profile: &str, relay: u16) {
     await_callback_for_route(url, profile, relay, None);
 }
 
-/// Same as `await_callback_for_profile`, also allowing macOS CLI/app sign-in when the browser
-/// uses a dedicated per-app proxy (`relay`) while the originating CLI runs on `profile_relay`.
+/// Bind a sign-in callback to its originating profile and exact browser relay.
+/// A macOS CLI may use the profile's shared relay while the browser has its own.
 pub fn await_callback_for_route(url: &str, profile: &str, relay: u16, profile_relay: Option<u16>) {
     let Ok(link) = reqwest::Url::parse(url) else { return };
     let Some((port, path)) = redirect_in(&link) else { return };
@@ -168,20 +166,6 @@ pub fn await_callback_for_route(url: &str, profile: &str, relay: u16, profile_re
         let pid = listener_pid(&system_listener_pids(port));
         CallbackOwner::Profile { profile: profile.to_string(), relay, pid }
     };
-    register_callback(port, path, owner, state);
-}
-
-/// The legacy link handlers pass only a URL. On macOS obtain the profile from the
-/// launched listener itself, never from a query parameter or the first incoming request.
-#[cfg(any(target_os = "macos", test))]
-pub fn await_callback(url: &str) {
-    let Ok(link) = reqwest::Url::parse(url) else { return };
-    let Some((port, path)) = redirect_in(&link) else { return };
-    let Ok(state) = oauth_state(&link) else { return };
-    #[cfg(target_os = "macos")]
-    let Some(owner) = mac_owner::listener(port).filter(|o| !o.profile.is_empty()).map(CallbackOwner::Mac) else { return };
-    #[cfg(all(not(target_os = "macos"), test))]
-    let owner = CallbackOwner::Any;
     register_callback(port, path, owner, state);
 }
 
@@ -295,12 +279,9 @@ fn consume_callback(id: uuid::Uuid, pid: u32, started: Option<(u64, u64)>) -> bo
         CallbackOwner::Mac(owner) => {
             if owner.pid != pid || Some(owner.started) != started { return false; }
         }
+        #[cfg(not(target_os = "macos"))]
         CallbackOwner::Profile { pid: expected, .. } => {
-            if cfg!(target_os = "macos") || *expected != Some(pid) { return false; }
-        }
-        #[cfg(test)]
-        CallbackOwner::Any => {
-            if cfg!(target_os = "macos") { return false; }
+            if *expected != Some(pid) { return false; }
         }
     }
     a.used = true;

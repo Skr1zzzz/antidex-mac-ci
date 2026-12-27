@@ -6,6 +6,7 @@
 
 use std::fs;
 use std::path::Path;
+#[cfg(any(windows, target_os = "macos"))]
 use std::process::Command;
 #[cfg(windows)]
 use std::thread;
@@ -136,13 +137,11 @@ impl Drop for PatchLock {
 }
 
 /// Prepare a `Command` that does not flash a console window on Windows.
+#[cfg(windows)]
 pub(crate) fn hidden_command(program: &str) -> Command {
+    use std::os::windows::process::CommandExt;
     let mut cmd = Command::new(program);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
+    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     cmd
 }
 

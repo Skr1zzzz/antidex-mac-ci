@@ -255,6 +255,24 @@ mod tests {
     }
 
     #[test]
+    fn cockpit_webview_and_workers_inherit_the_same_relay() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("cockpit-tools.exe");
+        std::fs::write(&exe, []).unwrap();
+        let program = Program::new(exe).unwrap();
+        let options = LaunchOptions { chromium: true, java: false, capture: false, args: vec![] };
+        let cmd = crate::desktop_command(&program, None, options, 12345, &exit(), "profile");
+        let env = |name: &str| cmd.get_envs().find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .and_then(|(_, v)| v).unwrap().to_str().unwrap();
+        for name in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"] {
+            assert_eq!(env(name), "http://127.0.0.1:12345");
+        }
+        assert_eq!(env("NO_PROXY"), "localhost,127.0.0.1,::1");
+        assert!(env("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").contains("--proxy-server=http://127.0.0.1:12345"));
+        assert!(cmd.get_args().next().is_none());
+    }
+
+    #[test]
     fn detects_runtimes_and_configures_the_child() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("Program with spaces.exe");

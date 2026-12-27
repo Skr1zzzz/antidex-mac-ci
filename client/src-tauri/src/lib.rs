@@ -11,6 +11,7 @@ mod apps_catalogue;
 mod browser;
 mod geo;
 mod google_doctor;
+pub mod helper;
 mod profiles;
 mod relay;
 mod claude_cli;
@@ -41,13 +42,14 @@ mod loopback;
 mod shortcuts;
 mod checks;
 mod downloads;
+#[cfg(any(windows, test))]
 mod cage;
+#[cfg(any(windows, test))]
 mod cage_wsl;
+#[cfg(any(windows, test))]
 mod wsl;
 mod installs;
 mod mac_installs;
-mod phone;
-mod phone_tunnel;
 mod shop_accounts;
 mod cockpit_login;
 #[cfg(any(target_os = "macos", test))]
@@ -55,7 +57,7 @@ mod macos;
 #[cfg(target_os = "macos")]
 mod xcode;
 
-use account::{Account, Me};
+use account::{Account, Me, MobileQr};
 use ag_patch::AgPatchStatus;
 use diagnostics::{LaunchError, NetworkIssue, Stage, Transport, record};
 use profiles::{parse_proxy, Profile, ProfileView, Store};
@@ -79,7 +81,6 @@ struct App {
     #[cfg(windows)]
     cockpit: cockpit::Hub,
     cockpit_login: Arc<cockpit_login::Manager>,
-    google_checks: google_doctor::Checks,
 }
 
 enum WorkProcess {
@@ -118,13 +119,10 @@ impl App {
         invalidate_protection_checks();
         self.account.server.protection.invalidate();
         self.cockpit_login.cancel(None, None);
-        self.google_checks.cancel();
+        google_doctor::cancel_all().await;
         self.relays.stop_subscription().await;
         #[cfg(windows)]
         self.cockpit.pause_binding(self).await;
-        if let Err(err) = phone::stop(&self.root, None).await {
-            eprintln!("phone::stop on subscription expiry: {err}");
-        }
         #[cfg(windows)]
         self.cockpit.stop().await;
         {
@@ -497,9 +495,7 @@ async fn delete_profile(app: State<'_, App>, id: String) -> R<()> {
     #[cfg(not(windows))]
     let retired = retire()?;
     app.cockpit_login.cancel(None, Some(&id));
-    if let Err(err) = phone::stop(&app.root, Some(&id)).await {
-        eprintln!("phone::stop on profile delete: {err}");
-    }
+    google_doctor::cancel_all().await;
     app.relays.stop_profile(&id).await;
     if let Some(path) = retired {
         tokio::task::spawn_blocking(move || profiles::purge(&path)).await.ok();
@@ -874,6 +870,7 @@ struct Launched {
     port: u16,
     profile: String,
     root: u32,
+    #[cfg_attr(not(windows), allow(dead_code))]
     stamp: connect::LaunchStamp,
     /// the program's own exes: every process of them is it, wherever it was started from
     verified: Vec<String>,
@@ -1576,14 +1573,6 @@ async fn launch_connected(
     };
     let options = apps::LaunchOptions { args, chromium: program.chromium, java: program.java, capture: false };
     let mut launch = desktop_command(&program, alias.as_deref(), options, port, &exit, &id);
-    // T3 Code's own usage events and relay traces stay off (its docs: DO_NOT_TRACK wins)
-    if tool == "t3code" {
-        launch.env("DO_NOT_TRACK", "1").env("T3CODE_TELEMETRY_ENABLED", "false").env("T3CODE_OTEL_SDK_DISABLED", "true");
-        // the agents Antidex installed live in its own folders: T3 finds them on PATH
-        if let Some(path) = apps_catalogue::agents_path() {
-            launch.env("PATH", path);
-        }
-    }
     if let Some(cli) = &terminal_command {
         launch.envs(cli.get_envs().filter_map(|(name, value)| value.map(|value| (name, value))));
     }
@@ -1752,6 +1741,7 @@ async fn connect_strict(app: State<'_, App>, tool: String, path: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
+#[cfg_attr(not(windows), allow(dead_code))]
 struct StrictItem {
     tool: String,
     /// the card's exe (null or missing for the terminal and the browser: their exes are found here)
@@ -2000,6 +1990,16 @@ async fn connect_stop(tool: String) -> R<()> {
     }
 }
 
+#[tauri::command]
+async fn helper_status() -> helper::HelperStatus {
+    tokio::task::spawn_blocking(helper::status).await.unwrap_or_default()
+}
+
+#[tauri::command]
+async fn helper_install() -> R<helper::HelperStatus> {
+    tokio::task::spawn_blocking(helper::install).await.map_err(e)?
+}
+
 /// Where a started program's connections go right now.
 #[tauri::command]
 async fn connect_check(tool: String) -> R<connect::Traffic> {
@@ -2021,11 +2021,16 @@ async fn connect_check(tool: String) -> R<connect::Traffic> {
             let me = std::env::current_exe().ok().and_then(|p| dunce::canonicalize(p).ok())
                 .map(|p| connect::exe_key(&p)).unwrap_or_default();
             let my_dir = me.rsplit_once('\\').map(|(d, _)| format!("{d}\\")).unwrap_or_default();
-            let pids = all.into_iter().filter(|id| id.pid != std::process::id() && id.exe != me
-                && (my_dir.is_empty() || !id.exe.starts_with(&my_dir))).map(|id| id.pid).collect();
+            let identities: Vec<_> = all.into_iter().filter(|id| id.pid != std::process::id() && id.exe != me
+                && (my_dir.is_empty() || !id.exe.starts_with(&my_dir))).collect();
             let proxy = network_context::system_proxy_url().as_deref().and_then(network_context::local_proxy);
             let rows = connect::sys::checked_tcp_rows().map_err(|_| "Не удалось проверить все соединения Windows.".to_owned())?;
-            let traffic = connect::sys::traffic(&rows, &pids, launch.port, proxy);
+            let traffic = if tool == "cockpit" {
+                connect::sys::cockpit_traffic(&rows, &identities, launch.root, launch.port, proxy, connect::sys::cockpit_worker)
+            } else {
+                let pids = identities.iter().map(|id| id.pid).collect();
+                connect::sys::traffic(&rows, &pids, launch.port, proxy)
+            };
             if traffic.foreign_proxy > 0 {
                 record(Stage::Traffic, std::time::Instant::now(), Some("foreign_proxy_detected"), Transport::SystemProxy);
             }
@@ -2040,6 +2045,11 @@ async fn connect_check(tool: String) -> R<connect::Traffic> {
 }
 
 // ---------- account
+
+#[tauri::command]
+async fn mobile_qr_create(app: State<'_, App>) -> R<MobileQr> {
+    app.account.mobile_qr_create().await
+}
 
 #[derive(Serialize)]
 struct AccountState {
@@ -2100,11 +2110,13 @@ async fn account_pay(
     if handle.opener().open_url(url.as_str(), None::<&str>).is_ok() { Ok(None) } else { Ok(Some(url)) }
 }
 
+#[allow(dead_code)] // Kept unregistered in this edition.
 #[tauri::command]
 async fn shop_catalog(app: State<'_, App>) -> R<serde_json::Value> {
     app.account.shop_catalog().await
 }
 
+#[allow(dead_code)] // Kept unregistered in this edition.
 #[tauri::command]
 async fn shop_checkout(
     handle: tauri::AppHandle, app: State<'_, App>, uid: String, qty: u64, method: Option<u64>,
@@ -2229,7 +2241,6 @@ mod tests {
             account: std::sync::Arc::new(super::account::tests::signed_in("127.0.0.1:9".parse().unwrap())),
             cockpit: super::cockpit::Hub::restore(root),
             cockpit_login: Default::default(),
-            google_checks: Default::default(),
         }
     }
 
@@ -2881,7 +2892,7 @@ async fn login_poll(app: State<'_, App>, code: String) -> R<bool> {
 async fn logout(app: State<'_, App>) -> R<()> {
     invalidate_protection_checks();
     app.cockpit_login.cancel(None, None);
-    app.google_checks.cancel();
+    google_doctor::cancel_all().await;
     {
         // Serialize the session change with the final synchronous launch check.
         let _profiles = app.list.lock().unwrap();
@@ -2889,9 +2900,6 @@ async fn logout(app: State<'_, App>) -> R<()> {
     }
     #[cfg(windows)]
     app.cockpit.pause_binding(&app).await;
-    if let Err(err) = phone::stop(&app.root, None).await {
-        eprintln!("phone::stop on logout: {err}");
-    }
     stop_logout_relays(&app.relays).await;
     Ok(())
 }
@@ -2909,7 +2917,7 @@ async fn stop_logout_relays(relays: &relay::Relays) {
 #[tauri::command]
 async fn choose_country(app: State<'_, App>, country: String) -> R<()> {
     app.cockpit_login.cancel(None, None);
-    app.google_checks.cancel();
+    google_doctor::cancel_all().await;
     app.account.assign(&country).await
 }
 
@@ -3109,8 +3117,19 @@ async fn open_browser(app: State<'_, App>, id: String) -> Result<String, LaunchE
 }
 
 #[tauri::command]
-async fn google_account_check(app: State<'_, App>, id: String) -> R<google_doctor::Report> {
-    google_doctor::check(&app, &id).await
+async fn google_check_open(app: State<'_, App>, handle: tauri::AppHandle, id: String) -> R<google_doctor::GoogleCheckSession> {
+    google_doctor::open_session(&app, handle, &id).await
+}
+
+#[tauri::command]
+async fn google_check_run(app: State<'_, App>, session_id: u64) -> R<google_doctor::Report> {
+    let _work = app.start_work()?;
+    google_doctor::run_session(session_id).await
+}
+
+#[tauri::command]
+async fn google_check_cancel(session_id: u64) {
+    google_doctor::cancel_session(session_id).await;
 }
 
 /// A program's page in the Microsoft Store app, for the person to press «Получить» (ChatGPT for Windows): winget is
@@ -3202,6 +3221,7 @@ async fn open_link_from_program(handle: &tauri::AppHandle, url: &str, profile: &
     }
 }
 
+#[cfg(any(not(target_os = "macos"), test))]
 fn shortcut_strict_guard(status: connect::StrictStatus) -> R<()> {
     if status == connect::StrictStatus::Stale {
         return Err("Строгий режим для этой программы устарел (программа обновилась или изменился брандмауэр Windows). Открой Antidex → «Программы» и включи строгий режим заново.".into());
@@ -3209,6 +3229,7 @@ fn shortcut_strict_guard(status: connect::StrictStatus) -> R<()> {
     Ok(())
 }
 
+#[cfg(not(target_os = "macos"))]
 async fn shortcut_target(app: &App, card: &str) -> R<(Option<String>, connect::StrictStatus)> {
     #[cfg(windows)]
     forget_rules();
@@ -3230,6 +3251,7 @@ async fn shortcut_target(app: &App, card: &str) -> R<(Option<String>, connect::S
     Ok((tool.path, tool.strict))
 }
 
+#[cfg(not(target_os = "macos"))]
 async fn launch_from_shortcut(handle: &tauri::AppHandle, card: &str, profile: &str) {
     let app = handle.state::<App>();
     // If this program is already running through Antidex, focus it instead of warning "без прокси".
@@ -3273,6 +3295,7 @@ async fn launch_from_shortcut(handle: &tauri::AppHandle, card: &str, profile: &s
 
 /// The exe a program card starts: from the program list (the terminal's private copy included), or the path inside an
 /// `app:` card id.
+#[cfg(windows)]
 async fn program_path(app: &App, card: &str) -> R<Option<String>> {
     if let Some(path) = card.strip_prefix("app:") {
         return Ok(Some(path.to_string()));
@@ -3431,6 +3454,7 @@ async fn revert_app_shortcut(card: String) -> R<()> {
 // relay. Windows (WSL2) first; macOS (Lima) and Linux later (docs/plan-cage.md).
 
 #[derive(Serialize, serde::Deserialize, Default)]
+#[cfg(windows)]
 struct CageSaved {
     /// the cage relay's port on the WSL gateway (kept, so the firewall rule stays valid)
     port: u16,
@@ -3438,10 +3462,12 @@ struct CageSaved {
     profile: String,
 }
 
+#[cfg(windows)]
 fn cage_saved(app: &App) -> CageSaved {
     std::fs::read_to_string(app.root.join("cage.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
+#[cfg(windows)]
 fn cage_save(app: &App, saved: &CageSaved) -> R<()> {
     claude_route::write_atomic(&app.root.join("cage.json"), &serde_json::to_string(saved).map_err(e)?, 0o600)
 }
@@ -3495,6 +3521,7 @@ struct CageStatus {
 }
 
 /// One cage build at a time; the status tells a reloaded window that one runs.
+#[cfg(windows)]
 static CAGE_BUILDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The person's `.wslconfig` networking mode allows the cage (NAT only: cage.rs).
@@ -3807,13 +3834,19 @@ fn cage_diagnosis(gw: std::net::Ipv4Addr, port: u16) -> String {
     cage::diagnosis(gw, port, listening, reach.as_deref(), cage_firewall_probe(cage::Relay { host: gw, port }).as_ref())
 }
 
-/// The Windows Firewall rule that lets the WSL network reach the cage's relay port (one administrator prompt).
+/// The Windows Firewall rule that lets the WSL network reach the cage relay.
 #[cfg(windows)]
 fn cage_firewall(relay: Option<cage::Relay>, saved_port: u16) -> R<()> {
     let exe = std::env::current_exe().map_err(e)?;
-    let script = cage::firewall_script(&exe.to_string_lossy(), relay, saved_port);
-    let params = format!("-WindowStyle Hidden -NoProfile -NonInteractive -EncodedCommand {}", connect::sys::encoded_command(&script));
-    match connect::sys::shell_runas(&params)? {
+    let code = match helper::sync_cage_rule(&exe, relay, saved_port)? {
+        Some(code) => code,
+        None => {
+            let script = cage::firewall_script(&exe.to_string_lossy(), relay, saved_port);
+            let params = format!("-WindowStyle Hidden -NoProfile -NonInteractive -EncodedCommand {}", connect::sys::encoded_command(&script));
+            connect::sys::shell_runas(&params)?
+        }
+    };
+    match code {
         0 => Ok(()),
         code => Err(format!("Брандмауэр Windows не принял правило для клетки (код {code})")),
     }
@@ -4234,49 +4267,6 @@ async fn install_hermes(app: State<'_, App>, handle: tauri::AppHandle, id: Strin
     }
 }
 
-/// «Телефон»: T3 Code on this computer, its CLI, the tunnel's address and the paired devices.
-#[tauri::command]
-async fn phone_state(app: State<'_, App>) -> R<serde_json::Value> {
-    let phone::DeviceState { cli, running, devices, problem, listener_problem } =
-        tokio::task::spawn_blocking(phone::device_state).await.map_err(e)?;
-    let link = phone::link_status().await;
-    let up = link.up && listener_problem.is_none();
-    Ok(serde_json::json!({ "supported": cfg!(windows), "app": phone::app_installed(), "cli": cli, "t3_running": running,
-                           "on": link.on, "up": up, "session": link.session, "wanted": phone::wanted(&app.root), "linkProblem": listener_problem.or(link.problem),
-                           "tools": phone::tools_ready(), "link": up, "pairable": up && running,
-                           "devices": devices, "problem": problem }))
-}
-
-/// The phone link on: the pass from Antidex's server, then the built-in tunnel and Caddy. It stays on across
-/// restarts of Antidex until it is switched off.
-#[tauri::command]
-async fn phone_link_start(app: State<'_, App>, id: String) -> R<()> {
-    phone::start(&app, id).await
-}
-
-#[tauri::command]
-async fn phone_link_stop(app: State<'_, App>) -> R<()> {
-    phone::stop(&app.root, None).await
-}
-
-/// A pairing code for the phone: T3 makes it for 10 minutes on the tunnel's address, Antidex draws it as a QR code.
-#[tauri::command]
-async fn phone_pair(app: State<'_, App>) -> R<serde_json::Value> {
-    phone::pair(&app.root).await
-}
-
-/// Only a pending code issued by this tunnel can be revoked here.
-#[tauri::command]
-async fn phone_drop_code(pairing: String) -> R<()> {
-    phone::drop_code(pairing).await
-}
-
-/// A paired phone loses its access: only one of the listed phones, never the desktop app's own session.
-#[tauri::command]
-async fn phone_revoke(session: String) -> R<()> {
-    tokio::task::spawn_blocking(move || phone::revoke_session(&session)).await.map_err(e)?
-}
-
 /// The catalogue's programs that are not on this computer (the «Программы» list offers to install them).
 #[tauri::command]
 fn install_catalog() -> Vec<serde_json::Value> {
@@ -4311,6 +4301,7 @@ fn install_catalog() -> Vec<serde_json::Value> {
 /// A console agent into Antidex's tools folder: a GitHub release's exe (SHA-256 checked), or an npm package on
 /// Antidex's own Node (the Node zip checked against nodejs.org's SHASUMS256, npm itself checks each package), all
 /// through the relay. It then runs in the proxied terminal, and the terminal's strict closes it.
+#[cfg(not(target_os = "macos"))]
 async fn install_tool(app: State<'_, App>, handle: tauri::AppHandle, id: String, tool: &'static installs::Tool) -> R<String> {
     #[cfg(not(windows))]
     {
@@ -4355,7 +4346,7 @@ async fn install_tool(app: State<'_, App>, handle: tauri::AppHandle, id: String,
             if wrote { Ok(()) } else { Err("в архиве нет нужной программы".into()) }
         }
         match tool.kind {
-            ToolKind::Github { repo, prefix, suffix, exe, whole } => {
+            ToolKind::Github { repo, prefix, suffix, exe } => {
                 let releases = downloads::text(relay, &format!("https://api.github.com/repos/{repo}/releases/latest"), 8 << 20).await.map_err(e)?;
                 let (tag, url, sha) = installs::github_asset(&releases, repo, prefix, suffix)?;
                 let archive = app.root.join("installs").join(format!("{me}.zip"));
@@ -4365,41 +4356,7 @@ async fn install_tool(app: State<'_, App>, handle: tauri::AppHandle, id: String,
                 let target = installs::tool_path(tool).ok_or("нет папки LOCALAPPDATA")?;
                 let placed = {
                     let (archive, dir) = (archive.clone(), target.parent().ok_or("нет папки")?.to_path_buf());
-                    tokio::task::spawn_blocking(move || -> R<()> {
-                        if !whole {
-                            return unzip(&archive, &dir, Some(exe), None);
-                        }
-                        // the whole package from the exe's own folder in the archive, swapped in only once it is all there
-                        let top = {
-                            let mut zip = zip::ZipArchive::new(std::fs::File::open(&archive).map_err(e)?).map_err(e)?;
-                            let names: Vec<String> = zip.file_names().map(str::to_string).collect();
-                            let found = names.iter().find(|n| n.rsplit(['/', '\\']).next().is_some_and(|f| f.eq_ignore_ascii_case(exe)))
-                                .ok_or("в архиве нет нужной программы")?.clone();
-                            let _ = zip.by_name(&found).map_err(e)?;
-                            found.rsplit_once(['/', '\\']).map(|(dir, _)| dir.to_string())
-                        };
-                        let fresh = dir.with_extension("new");
-                        let _ = std::fs::remove_dir_all(&fresh);
-                        unzip(&archive, &fresh, None, top.as_deref())?;
-                        if !fresh.join(exe).is_file() {
-                            let _ = std::fs::remove_dir_all(&fresh);
-                            return Err("в архиве нет нужной программы".into());
-                        }
-                        let old = dir.with_extension("old");
-                        let _ = std::fs::remove_dir_all(&old);
-                        let had = dir.exists();
-                        if had {
-                            std::fs::rename(&dir, &old).map_err(|_| "старая версия ещё запущена: закрой её и повтори")?;
-                        }
-                        if let Err(why) = std::fs::rename(&fresh, &dir) {
-                            if had {
-                                let _ = std::fs::rename(&old, &dir);
-                            }
-                            return Err(e(why));
-                        }
-                        let _ = std::fs::remove_dir_all(&old);
-                        Ok(())
-                    }).await.map_err(e)?
+                    tokio::task::spawn_blocking(move || unzip(&archive, &dir, Some(exe), None)).await.map_err(e)?
                 };
                 let _ = std::fs::remove_file(&archive);
                 placed?;
@@ -4461,14 +4418,6 @@ async fn install_tool(app: State<'_, App>, handle: tauri::AppHandle, id: String,
                 }
             }
         }
-        if me == installs::T3_CLI.id {
-            emit(Progress::new(me, Step::Setup, "T3 CLI готов"));
-            return Ok("T3 CLI установлен: телефон можно привязать на экране «Телефон»".into());
-        }
-        if installs::PHONE_TOOLS.iter().any(|t| t.id == me) {
-            emit(Progress::new(me, Step::Setup, format!("{} готов", tool.name)));
-            return Ok(format!("{} установлен", tool.name));
-        }
         emit(Progress::new(me, Step::Setup, "Готов к запуску в терминале через прокси"));
         Ok(format!("{} установлен: запускай его из списка программ, он откроется в терминале через прокси", tool.name))
     }
@@ -4476,6 +4425,7 @@ async fn install_tool(app: State<'_, App>, handle: tauri::AppHandle, id: String,
 
 /// A catalogue program from its vendor's signed installer: through the relay, the signature's organisation checked,
 /// the silent per-user install, the exe in its place.
+#[cfg(not(target_os = "macos"))]
 async fn install_vendor(app: State<'_, App>, handle: tauri::AppHandle, id: String, vendor: &'static installs::Vendor) -> R<String> {
     #[cfg(not(windows))]
     {
@@ -4497,11 +4447,6 @@ async fn install_vendor(app: State<'_, App>, handle: tauri::AppHandle, id: Strin
             installs::Source::Json { pointer, allow } => {
                 let body = downloads::text(relay, vendor.url, 1 << 20).await.map_err(e)?;
                 (installs::json_link(&body, pointer, allow)?, downloads::Digest::Signed)
-            }
-            installs::Source::Github { repo, prefix, suffix } => {
-                let body = downloads::text(relay, vendor.url, 8 << 20).await.map_err(e)?;
-                let (_, link, sha) = installs::github_asset(&body, repo, prefix, suffix)?;
-                (link, downloads::Digest::Sha256(sha))
             }
         };
         downloads::fetch(relay, &link, &file, &digest, |done, total| {
@@ -4548,6 +4493,7 @@ async fn install_vendor(app: State<'_, App>, handle: tauri::AppHandle, id: Strin
 /// Codex CLI («ChatGPT в консоли») for the person: OpenAI's own Windows build from its GitHub release through the relay,
 /// checked by the SHA-256 the release lists, unpacked to `%LOCALAPPDATA%\codex\bin\codex.exe`. It runs in the proxied
 /// terminal from the list, with strict mode like the other console agents.
+#[cfg(not(target_os = "macos"))]
 async fn install_codex(app: State<'_, App>, handle: tauri::AppHandle, id: String) -> R<String> {
     #[cfg(not(windows))]
     {
@@ -4637,6 +4583,7 @@ async fn install_codex(app: State<'_, App>, handle: tauri::AppHandle, id: String
 /// Antigravity CLI (`agy`) for the person, the way its official installer does it but through the relay: the
 /// manifest, the binary with its SHA-512, `%LOCALAPPDATA%\agy\bin\agy.exe`, then its own `agy install` (PATH) with the
 /// relay in env. It runs in the proxied terminal from the list, with strict mode like the other console agents.
+#[cfg(not(target_os = "macos"))]
 async fn install_agy(app: State<'_, App>, handle: tauri::AppHandle, id: String) -> R<String> {
     #[cfg(not(windows))]
     {
@@ -4691,6 +4638,7 @@ async fn install_agy(app: State<'_, App>, handle: tauri::AppHandle, id: String) 
 /// Claude Desktop for the person: Anthropic's MSIX through the relay, its signature (valid, «Anthropic, PBC»), one
 /// administrator prompt to install (the package carries a service), then a read-only shortcut check. It is
 /// started through the relay with strict mode (admin-14: without the proxy flag it reaches Anthropic directly).
+#[cfg(not(target_os = "macos"))]
 async fn install_claude_desktop(app: State<'_, App>, handle: tauri::AppHandle, id: String) -> R<String> {
     #[cfg(not(windows))]
     {
@@ -5042,9 +4990,8 @@ fn busy(h: &tauri::AppHandle) -> bool {
             return true;
         }
     }
-    // Do not let the launch updater start an installer while Cockpit still owns
-    // credentials or a password in the clipboard.
-    if a.cockpit_login.is_active() {
+    // The launcher must leave interactive sign-in and Google checks alone.
+    if a.cockpit_login.is_active() || google_doctor::is_active() {
         return true;
     }
     #[cfg(windows)]
@@ -5260,8 +5207,7 @@ pub fn run() {
                            update_gate: tokio::sync::RwLock::new(()), work_processes: Mutex::new(Vec::new()),
                            #[cfg(windows)]
                            cockpit: cockpit::Hub::restore(&root),
-                           cockpit_login,
-                           google_checks: google_doctor::Checks::default() });
+                           cockpit_login });
             #[cfg(windows)]
             cockpit::setup(a.handle().clone());
             let subscription_handle = a.handle().clone();
@@ -5364,9 +5310,13 @@ pub fn run() {
             remove_program,
             program_relay,
             launch_program,
+            helper_status,
+            helper_install,
             connect_tools,
             antigravity_patch_status,
-            google_account_check,
+            google_check_open,
+            google_check_run,
+            google_check_cancel,
             apps_catalogue::apps_catalogue,
             apps_catalogue::apps_claude_extensions,
             connect_launch,
@@ -5427,12 +5377,7 @@ pub fn run() {
             cage_freehand,
             install_program,
             install_catalog,
-            phone_state,
-            phone_pair,
-            phone_revoke,
-            phone_drop_code,
-            phone_link_start,
-            phone_link_stop,
+            mobile_qr_create,
             link_status,
             link_enable,
             link_disable,
@@ -5457,8 +5402,7 @@ pub fn run() {
                 let app = handle.state::<App>();
                 #[cfg(windows)]
                 tauri::async_runtime::block_on(app.cockpit.shutdown_binding(&app));
-                tauri::async_runtime::block_on(phone::shutdown());
-                app.google_checks.cancel();
+                tauri::async_runtime::block_on(google_doctor::cancel_all());
                 // Withdraw our owned AG_LS_PROXY BEFORE launching any exit installer (which on
                 // Windows can terminate this process before later lines run).
                 ag_env::withdraw(&app.root);

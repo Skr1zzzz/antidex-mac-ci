@@ -378,7 +378,11 @@ mod tests {
 // No free-form fields: errors, request data, process paths and arguments never enter the journal.
 #[derive(Clone, Copy, Serialize, Debug, PartialEq)]
 #[serde(rename_all = "snake_case")]
-pub enum Stage { Account, Relay, Gateway, Exit, Files, Spawn, Running, Traffic }
+pub enum Stage {
+    Account, Relay, Gateway, Exit, Files, Spawn, Running,
+    #[cfg(windows)]
+    Traffic,
+}
 
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]

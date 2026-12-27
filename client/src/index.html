@@ -134,7 +134,7 @@
       </button>
       <div class="side-foot-row">
       <button type="button" class="window-protection side-status" id="windowProtection" title="Открыть проверку прокси"><span role="status">Не подключено</span></button>
-        <button type="button" class="side-ib side-phone" id="sidePhone" data-tab="phone" title="Телефон: управлять агентами с телефона" aria-label="Телефон"><svg class="icon" aria-hidden="true"><use href="#i-smartphone"/></svg><i class="side-dot" aria-hidden="true"></i></button>
+        <button type="button" class="side-ib" id="sidePhone" data-tab="phone" title="Antidex на телефоне" aria-label="Antidex на телефоне" aria-controls="view-phone" hidden><svg class="icon" aria-hidden="true"><use href="#i-smartphone"/></svg></button>
         <button type="button" class="side-ib" id="sideSupport" title="Поддержка · @AntidexAppBot" aria-label="Написать в поддержку"><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg></button>
         <button type="button" class="side-ib" id="sideTheme" title="Сменить тему" aria-label="Сменить тему"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
       </div>
@@ -168,7 +168,6 @@
         <header class="p-head page-heading">
           <h1>Программы</h1>
           <div class="row-end">
-            <button type="button" class="btn ghost cn-strict-all" id="connectStrictAll" hidden>Строгий режим всем</button>
             <button type="button" class="quiet-link" data-rules-open aria-label="Правила пользования">Правила</button>
             <button type="button" class="btn ghost icon-btn" id="connectRefresh" title="Обновить список программ" aria-label="Обновить список программ"><svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button>
           </div>
@@ -284,7 +283,6 @@
             <button type="button" class="btn shop-launch" id="shopOpenCockpit" title="Открыть Cockpit" aria-label="Открыть Cockpit" aria-describedby="shopCockpitStatus" hidden disabled>
               <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Открыть Cockpit
             </button>
-            <button type="button" class="shop-link" id="shopCockpitFocus" hidden>Открыть Cockpit</button>
           </div>
           <div class="shop-cockpit" id="shopCockpitBox" hidden>
             <span class="shop-note" id="shopCockpitStatus" role="status"></span>
@@ -332,6 +330,30 @@
               </div>
             </div>
           </div>
+          <div class="settings">
+            <div class="s-row cockpit-cli">
+              <div class="s-copy">
+                <div class="s-title">Запуск CLI через Cockpit</div>
+                <div class="s-sub" id="cockpitCodexModel"></div>
+                <div class="s-sub">Выбранная глубина сохранится при следующем запуске через Cockpit.</div>
+              </div>
+              <div class="cockpit-cli-actions">
+                <label>Глубина GPT
+                  <select id="cockpitCodexEffort">
+                    <option value="">Не менять</option>
+                    <option value="low">low</option>
+                    <option value="medium">medium</option>
+                    <option value="high">high</option>
+                    <option value="xhigh">xhigh</option>
+                    <option value="max">max</option>
+                  </select>
+                </label>
+                <button type="button" class="btn primary" id="cockpitCodexLaunch" aria-describedby="cockpitCodexModel cockpitCliStatus">Codex CLI</button>
+                <button type="button" class="btn" id="cockpitGoogleLaunch" aria-describedby="cockpitCliStatus">Antigravity CLI</button>
+              </div>
+              <div id="cockpitCliStatus" class="msg" role="status"></div>
+            </div>
+          </div>
           <details class="cockpit-advanced" id="cockpitAdvanced">
             <summary>Дополнительно</summary>
             <div class="settings">
@@ -340,7 +362,7 @@
                   <div class="s-title" id="cockpitTitle">Cockpit Tools</div>
                   <div class="s-sub" id="cockpitNative" role="status">Проверяем локальный API…</div>
                 </div>
-                <button type="button" class="btn ghost" id="cockpitStart">Открыть Cockpit</button>
+                <button type="button" class="btn ghost" id="cockpitStart" hidden>Перезапустить через Antidex</button>
               </div>
               <div class="s-row">
                 <div class="s-copy">
@@ -365,28 +387,6 @@
                 <input type="number" class="mono" min="1024" max="65535" step="1" id="cockpitPort" required>
                 <button type="button" class="btn ghost" id="cockpitFree">Найти свободный</button>
               </div>
-              <div class="s-row cockpit-cli">
-                <div class="s-copy">
-                  <div class="s-title">Запуск CLI через Cockpit</div>
-                  <div class="s-sub" id="cockpitCodexModel"></div>
-                  <div class="s-sub">Выбранная глубина сохранится при следующем запуске через Cockpit.</div>
-                </div>
-                <div class="cockpit-cli-actions">
-                  <label>Глубина GPT
-                    <select id="cockpitCodexEffort">
-                      <option value="">Не менять</option>
-                      <option value="low">low</option>
-                      <option value="medium">medium</option>
-                      <option value="high">high</option>
-                      <option value="xhigh">xhigh</option>
-                      <option value="max">max</option>
-                    </select>
-                  </label>
-                  <button type="button" class="btn primary" id="cockpitCodexLaunch" aria-describedby="cockpitCodexModel cockpitCliStatus">Codex CLI</button>
-                  <button type="button" class="btn" id="cockpitGoogleLaunch" aria-describedby="cockpitCliStatus">Antigravity CLI</button>
-                </div>
-                <div id="cockpitCliStatus" class="msg" role="status"></div>
-              </div>
               <div class="s-row">
                 <div class="s-copy s-sub" id="cockpitHint">При смене режима Antidex сохранит копию config.toml. Открой новую сессию Codex после применения.</div>
                 <button type="button" class="btn primary" id="cockpitApply" disabled>Применить</button>
@@ -404,9 +404,16 @@
                 <div class="s-sub">Возраст 18+, тариф и готовность к Antigravity</div>
               </div>
             </div>
-            <button type="button" class="btn" id="shopGoogleCheck" aria-controls="shopGoogleResults" aria-describedby="shopGoogleStatus">Проверить</button>
+            <button type="button" class="btn" id="shopGoogleCheck" aria-controls="shopGoogleStep shopGoogleResults" aria-describedby="shopGoogleStatus">Проверить</button>
           </div>
           <div class="shop-note" id="shopGoogleStatus" role="status" aria-atomic="true"></div>
+          <div id="shopGoogleStep" hidden>
+            <p class="s-sub" id="shopGoogleInstruction"></p>
+            <div class="row-actions">
+              <button type="button" class="btn primary" id="shopGoogleReady" aria-describedby="shopGoogleInstruction">Готово — проверить</button>
+              <button type="button" class="btn ghost" id="shopGoogleCancel">Отмена</button>
+            </div>
+          </div>
           <div id="shopGoogleResults" hidden></div>
         </section>
         <div class="seg shop-tabs" id="shopTabs" role="tablist" aria-label="Раздел инструментов" hidden>
@@ -623,6 +630,10 @@
               <button type="button" data-filter="apps" aria-pressed="false">Приложения<span></span></button>
               <button type="button" data-filter="agents" aria-pressed="false">Агенты<span></span></button>
             </div>
+            <div class="helper-banner" id="helperBanner" hidden>
+              <div class="s-copy"><div class="s-title">Antidex Helper</div><div class="s-sub" id="helperBannerNote" role="status"></div></div>
+              <button type="button" class="btn" id="helperEnable">Включить защиту без UAC</button>
+            </div>
             <section id="launchNetwork" class="launch-network" aria-label="Сеть и запуск программ" hidden>
               <p role="status" id="launchSummary"></p>
               <div class="launch-actions">
@@ -634,11 +645,14 @@
               <div id="launchEvents" hidden></div>
             </section>
             <p class="mh-page-hint" id="mhPageHint" role="status" aria-live="polite" hidden></p>
-            <button type="button" class="mh-browser" id="mhBrowser">
-              <span class="mh-app browser" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></span>
-              <span class="mh-row-text"><b>Браузер Antidex</b><span id="mhBrowserSub">claude.ai · отпечаток профиля</span></span>
-              <span class="mh-browser-go" id="mhBrowserGo" aria-hidden="true">Открыть</span>
-            </button>
+            <div class="mh-item has-act" id="mhBrowserItem">
+              <button type="button" class="mh-browser" id="mhBrowser">
+                <span class="mh-app browser" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></span>
+                <span class="mh-row-text"><b>Браузер Antidex</b><span id="mhBrowserSub">claude.ai · отпечаток профиля</span></span>
+                <span class="mh-browser-go" id="mhBrowserGo" aria-hidden="true">Открыть</span>
+              </button>
+              <button type="button" class="mh-row-act" id="mhBrowserSettings" title="Настройки браузера" aria-label="Настройки браузера Antidex" aria-haspopup="dialog" hidden><svg class="icon" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+            </div>
             <div class="mh-groups" id="mhEnvs"></div>
             <p class="mh-sum" id="mhSum" aria-live="polite"></p>
           </section>
@@ -708,31 +722,35 @@
       </div>
     </section>
 
-    <section class="view" id="view-phone" hidden>
+    <section class="view" id="view-phone" aria-labelledby="phoneHeading" hidden>
       <div class="network-page phone-page">
-        <header class="p-head page-heading"><h1 id="phoneHeading" tabindex="-1">Телефон</h1></header>
-        <p class="page-lead">Агенты работают на этом компьютере через прокси, а с телефона ты ими управляешь в приложении T3 Code из App Store или Google Play.</p>
-        <div class="settings">
-          <div class="s-row">
-            <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-laptop"/></svg></span>
-            <div class="s-copy"><div class="s-title">T3 Code на компьютере</div><div class="s-sub" id="phoneApp" role="status">Проверяю…</div></div>
-            <button type="button" class="btn ghost" id="phoneInstall" hidden>Поставить</button>
+        <header class="page-heading">
+          <h1 id="phoneHeading" tabindex="-1">Телефон · Antidex Mobile</h1>
+          <p class="page-lead">Оригинальные Claude, ChatGPT и Gemini на телефоне через твой прокси Antidex — без посредников.</p>
+        </header>
+        <section class="settings mobile-card" aria-labelledby="mobilePairTitle">
+          <h2 class="s-title" id="mobilePairTitle">Подключить Android (QR-вход)</h2>
+          <p class="s-sub">Открой Antidex Mobile на телефоне и отсканируй QR-код или введи одноразовый код вручную.</p>
+          <button type="button" class="btn primary" id="mobileCreate" aria-controls="mobilePair">Показать QR для входа</button>
+          <div id="mobilePair" hidden>
+            <img id="mobileQr" alt="QR-код для входа в Antidex Mobile">
+            <div class="mobile-fallback">
+              <div class="s-sub">Код для ручного входа</div>
+              <code id="mobileCode" dir="ltr"></code>
+              <button type="button" class="btn ghost" id="mobileCopy">Скопировать код</button>
+              <div class="s-sub" role="timer">Действует ещё <strong id="mobileTime"></strong></div>
+              <div class="s-sub">Не передавай этот код другим людям.</div>
+            </div>
           </div>
-          <div class="s-row">
-            <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg></span>
-            <div class="s-copy"><div class="s-title">Связь через Antidex</div><div class="s-sub" id="phoneLink" role="status">Выключена</div></div>
-            <button type="button" class="btn ghost" id="phoneLinkToggle" hidden>Включить</button>
-            <button type="button" class="btn primary" id="phonePair" hidden>Привязать телефон</button>
-          </div>
-          <div class="phone-qr" id="phoneQr" hidden>
-            <div class="phone-qr-code" id="phoneQrCode"></div>
-            <p class="s-sub">Открой T3 Code на телефоне и отсканируй код. Он действует 10 минут.</p>
-          </div>
-        </div>
-        <div class="settings-group" id="phoneDevicesGroup" hidden>
-          <h2>Привязанные телефоны</h2>
-          <div class="settings" id="phoneDevices"></div>
-        </div>
+          <div class="s-sub" id="mobileStatus" role="status"></div>
+        </section>
+        <section class="settings mobile-card" aria-labelledby="mobileInstallTitle">
+          <h2 class="s-title" id="mobileInstallTitle">Установить на Android</h2>
+          <p class="s-sub">На сайте Antidex есть APK-файл и инструкция по установке.</p>
+          <button type="button" class="btn" id="mobileDownload">Скачать Antidex Mobile APK</button>
+          <div class="s-sub" id="mobileDownloadStatus" role="status"></div>
+          <div class="s-sub">Версия для iOS в разработке</div>
+        </section>
       </div>
     </section>
 
@@ -741,6 +759,95 @@
         <header class="page-heading settings-heading"><button type="button" class="side-ib settings-back" id="settingsBack" title="Назад (Esc)" aria-label="Назад"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg></button><h1>Настройки</h1></header>
 
 
+        <div class="settings-group general-setting">
+          <h2>Интерфейс</h2>
+          <div class="settings">
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></span>
+              <div class="s-copy"><div class="s-title" id="themeLabel">Тема</div></div>
+              <div class="seg" id="theme" role="group" aria-labelledby="themeLabel"><button data-v="graphite">Графит</button><button data-v="mono">Чёрная</button><button data-v="light">Светлая</button><button data-v="system">Система</button></div>
+            </div>
+            <div class="s-row" id="autostartRow" hidden>
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></span>
+              <div class="s-copy"><label class="s-title" for="autostart">Запускать вместе с Windows</label><div class="msg" id="autostartMsg" role="status"></div></div>
+              <span class="pl-switch"><input type="checkbox" role="switch" id="autostart" disabled><span></span></span>
+            </div>
+          </div>
+        </div>
+        <div class="settings-group general-setting" id="helperSettings" hidden>
+          <h2>Защита Windows</h2>
+          <div class="settings">
+            <div class="s-row" id="helperRow">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+              <div class="s-copy"><div class="s-title">Antidex Helper</div><div class="s-sub" id="helperStatus" role="status">Проверяю службу…</div></div>
+              <button type="button" class="btn" id="helperInstall" hidden>Установить помощник</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-group general-setting">
+          <h2>Аккаунт и телефон</h2>
+          <div class="settings">
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-circle-user-round"/></svg></span>
+              <div class="s-copy"><div class="s-title">Аккаунт</div><div class="s-sub">Выйти на этом компьютере. Подписка остаётся.</div><div class="msg" id="logoutMsg" role="status"></div></div>
+              <button class="btn ghost danger" id="logoutBtn">Выйти</button>
+            </div>
+            <div class="s-row" id="settingsPhoneRow" hidden>
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-smartphone"/></svg></span>
+              <div class="s-copy"><div class="s-title">Antidex на телефоне</div><div class="s-sub">Вход в приложение для Android</div></div>
+              <button type="button" class="btn" id="settingsPhone">Показать QR</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-group general-setting">
+          <h2>Поддержка и документы</h2>
+          <div class="settings">
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg></span>
+              <div class="s-copy"><div class="s-title">Поддержка</div><div class="s-sub">Чат в Telegram и отчёт без личных данных</div></div>
+              <button type="button" class="btn ghost" id="supportOpen" aria-label="Написать в поддержку">Написать</button>
+            </div>
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg></span>
+              <div class="s-copy"><div class="s-title">Краткий экскурс</div><div class="s-sub">Как пользоваться Antidex за минуту</div></div>
+              <button type="button" class="btn" data-tour-open>Открыть</button>
+            </div>
+            <div class="s-row settings-legal">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-file-text"/></svg></span>
+              <div class="s-copy s-title">Условия использования</div>
+              <div class="row-actions">
+                <button type="button" class="btn ghost" data-rules-open>Правила</button>
+                <button type="button" class="btn ghost" data-legal="offer">Документы</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="settings-group general-setting">
+          <h2>О программе</h2>
+          <div class="settings">
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-circle-arrow-up"/></svg></span>
+              <div class="s-copy"><div class="s-title">Обновления</div><div class="s-sub" id="updateInfo" role="status">Ставятся сами: при запуске или когда закрываешь приложение.</div></div>
+              <div class="row-actions">
+                <button type="button" class="btn ghost" id="updateCheck">Проверить</button>
+                <button type="button" class="btn primary" id="updateInstall" hidden>Перезапустить и обновить</button>
+              </div>
+            </div>
+            <div class="s-row">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span>
+              <div class="s-copy"><div class="s-title">Версия</div><div class="s-sub" id="verInfo"></div></div>
+              <button class="btn ghost" id="whatsNewBtn">Что нового</button>
+            </div>
+            <div class="s-row" id="diskRow">
+              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-hard-drive"/></svg></span>
+              <div class="s-copy"><div class="s-title">Место на диске</div><div class="s-sub" id="diskInfo" role="status">Считаю…</div></div>
+              <button type="button" class="btn ghost" id="diskClean" hidden>Освободить место</button>
+            </div>
+          </div>
+        </div>
+        <details class="settings-advanced" id="settingsAdvanced">
+          <summary class="settings"><span class="s-row s-title">Дополнительно<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></span></summary>
+          <div class="settings-sections" id="advancedSettings">
         <section class="settings-group ccfg" id="xcodeCard" aria-labelledby="xcodeHeading" hidden>
           <h2 id="xcodeHeading" tabindex="-1">Xcode</h2>
           <div class="settings">
@@ -763,78 +870,6 @@
             </div>
           </div>
         </section>
-
-        <div class="settings-group general-setting">
-          <h2>Интерфейс</h2>
-          <div class="settings">
-            <div class="s-row">
-              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></span>
-              <div class="s-copy"><div class="s-title" id="themeLabel">Тема</div></div>
-              <div class="seg" id="theme" role="group" aria-labelledby="themeLabel"><button data-v="graphite">Графит</button><button data-v="mono">Чёрная</button><button data-v="light">Светлая</button><button data-v="system">Система</button></div>
-            </div>
-            <div class="s-row" id="autostartRow" hidden>
-              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></span>
-              <div class="s-copy"><label class="s-title" for="autostart">Запускать вместе с Windows</label><div class="msg" id="autostartMsg" role="status"></div></div>
-              <span class="pl-switch"><input type="checkbox" role="switch" id="autostart" disabled><span></span></span>
-            </div>
-          </div>
-        </div>
-        <div class="settings-group general-setting">
-          <h2>Аккаунт и поддержка</h2>
-          <div class="settings">
-            <div class="s-row">
-              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-circle-user-round"/></svg></span>
-              <div class="s-copy"><div class="s-title">Аккаунт</div><div class="s-sub">Выйти на этом компьютере. Подписка остаётся.</div><div class="msg" id="logoutMsg" role="status"></div></div>
-              <button class="btn ghost danger" id="logoutBtn">Выйти</button>
-            </div>
-            <div class="s-row">
-              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-file-text"/></svg></span>
-              <div class="s-copy"><div class="s-title">Правила пользования</div><div class="s-sub">Что можно и чего нельзя с подпиской и прокси</div></div>
-              <button type="button" class="btn" data-rules-open>Открыть</button>
-            </div>
-            <div class="s-row">
-              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-file-text"/></svg></span>
-              <div class="s-copy"><div class="s-title">Юридические документы</div><div class="s-sub">Оферта, персональные данные, возвраты и cookie. Доступны без интернета.</div></div>
-              <button type="button" class="btn" data-legal="offer" aria-label="Открыть юридические документы">Открыть</button>
-            </div>
-            <div class="s-row">
-              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg></span>
-              <div class="s-copy"><div class="s-title">Краткий экскурс</div><div class="s-sub">Как пользоваться Antidex за минуту</div></div>
-              <button type="button" class="btn" data-tour-open>Открыть</button>
-            </div>
-            <div class="s-row">
-              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg></span>
-              <div class="s-copy"><div class="s-title">Поддержка</div><div class="s-sub">Что-то не работает? Напиши нам: соберём отчёт без личных данных и откроем чат с ботом.</div></div>
-              <button type="button" class="btn ghost" id="supportOpen" aria-label="Написать в поддержку">Написать</button>
-            </div>
-          </div>
-        </div>
-        <div class="settings-group general-setting">
-          <h2>О программе</h2>
-          <div class="settings">
-            <div class="s-row">
-              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-circle-arrow-up"/></svg></span>
-              <div class="s-copy"><div class="s-title">Обновления</div><div class="s-sub" id="updateInfo" role="status">Ставятся сами: при запуске или когда закрываешь приложение.</div></div>
-              <div class="row-actions">
-                <button type="button" class="btn ghost" id="updateCheck">Проверить</button>
-                <button type="button" class="btn primary" id="updateInstall" hidden>Перезапустить и обновить</button>
-              </div>
-            </div>
-            <div class="s-row">
-              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span>
-              <div class="s-copy"><div class="s-title">О программе</div><div class="s-sub">Прокси, строгий режим и антидетект-браузер для твоих программ. <span id="verInfo"></span></div></div>
-              <button class="btn ghost" id="whatsNewBtn">Что нового</button>
-            </div>
-            <div class="s-row" id="diskRow">
-              <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-hard-drive"/></svg></span>
-              <div class="s-copy"><div class="s-title">Место на диске</div><div class="s-sub" id="diskInfo" role="status">Считаю…</div></div>
-              <button type="button" class="btn ghost" id="diskClean" hidden>Освободить место</button>
-            </div>
-          </div>
-        </div>
-        <details class="settings-advanced" id="settingsAdvanced">
-          <summary class="settings"><span class="s-row s-title">Дополнительно<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></span></summary>
-          <div class="settings-sections" id="advancedSettings">
         <section class="settings-group" id="goSettings" aria-labelledby="goSettingsHeading" hidden>
               <h2 id="goSettingsHeading">Защита Claude</h2>
               <div class="settings">
@@ -861,10 +896,10 @@
               </div>
               <p class="msg" id="cageRemoveMsg" role="status"></p>
         </section>
-            <div class="settings" id="developerSettings">
+            <div class="settings admin-only" id="developerSettings">
               <div class="s-row">
                 <span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-code-xml"/></svg></span>
-                <div class="s-copy"><div class="s-title" id="devModeLabel">Режим разработчика</div><div class="s-sub admin-only">Свой прокси в новых профилях</div><div class="s-sub user-only">Доступен в сборке для команды</div></div>
+                <div class="s-copy"><div class="s-title" id="devModeLabel">Режим разработчика</div><div class="s-sub admin-only">Свой прокси в новых профилях</div></div>
                 <div class="seg" id="devMode" role="group" aria-labelledby="devModeLabel"><button data-v="0" disabled>Выкл</button><button data-v="1" disabled>Вкл</button></div>
               </div>
             </div>
@@ -933,7 +968,7 @@
         <li><strong>Не регистрируй аккаунты пачками.</strong> Много новых аккаунтов с одного IP — первое, за что банят.</li>
         <li><strong>Не включай поверх Antidex другой VPN или прокси.</strong> Сервис увидит смену адреса и может заблокировать вход.</li>
         <li><strong>Входи в аккаунты только через Antidex.</strong> Если зайти напрямую, сервис увидит твой настоящий IP и страну.</li>
-        <li><strong>Включай строгий режим (щит) для важных программ.</strong> Тогда программа не выйдет в интернет мимо прокси.</li>
+        <li><strong>Запускай программы через Antidex.</strong> В Windows строгая защита включается автоматически для поддерживаемых программ.</li>
         <li><strong>Не передавай доступ другим.</strong> Чужие действия попадут на общий IP. Для своей команды есть тариф Team:
    владелец сам решает, кто делит прокси.</li>
         <li><strong>Запрещено:</strong> спам и массовые рассылки, накрутки, торренты, перебор паролей, мошенничество. За это доступ
@@ -980,10 +1015,10 @@
     </header>
     <div class="settings pc-rows">
       <div class="s-row" id="pcStrictRow">
-        <div class="s-copy"><div class="s-title">Строгий режим — без прокси нет сети</div><div class="s-sub" id="pcStrictSub">Брандмауэр Windows не пустит программу в интернет мимо прокси</div></div>
-        <span class="pl-switch"><input type="checkbox" role="switch" id="pcStrict" aria-label="Строгий режим"><span></span></span>
+        <div class="s-copy"><div class="s-title">Строгая защита (всегда включена)</div><div class="s-sub" id="pcStrictSub">Программа не выйдет в сеть мимо прокси. Отключай только если она не запускается.</div></div>
+        <span class="pl-switch"><input type="checkbox" role="switch" id="pcStrict" aria-label="Строгая защита" aria-describedby="pcStrictSub"><span></span></span>
       </div>
-      <div class="s-row">
+      <div class="s-row" id="pcLinksRow">
         <div class="s-copy"><div class="s-title">Ссылки входа открываются в браузере Antidex</div><div class="s-sub" id="pcLinksSub" hidden></div></div>
         <button type="button" class="btn ghost" id="pcLinks"></button>
       </div>
@@ -1084,7 +1119,7 @@
 <script src="home.js"></script>
 <script src="brand-icons.js"></script>
 <script src="claude-go.js"></script>
-<script src="phone.js"></script>
+<script src="mobile.js"></script>
 <script src="tour.js"></script>
 <script src="shop-accounts.js"></script>
 <script src="commands.js"></script>

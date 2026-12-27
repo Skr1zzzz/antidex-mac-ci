@@ -137,6 +137,7 @@ impl PatchSummary {
     }
 
     /// True if at least one target binary was confirmed patched.
+    #[allow(dead_code)] // Retained for the maintenance API.
     pub fn applied(&self) -> bool {
         self.ok > 0
     }
@@ -165,6 +166,7 @@ pub enum RepatchOutcome {
 }
 
 /// Patch the eligibility field in one binary. Renames `ineligible` → `inexigible`.
+#[cfg(test)]
 pub fn patch_eligibility(bin_path: &Path) -> Result<PatchResult, String> {
     let _transaction = PatchLock::acquire(bin_path)?;
     let (old, new) = eligibility_field_signatures();
@@ -201,6 +203,7 @@ pub fn unpatch_eligibility(bin_path: &Path) -> Result<PatchResult, String> {
 }
 
 /// Patch the proxy variable in one binary. Renames `https_proxy` → `AG_LS_PROXY`.
+#[cfg(test)]
 pub fn patch_proxy_var(bin_path: &Path) -> Result<PatchResult, String> {
     let _transaction = PatchLock::acquire(bin_path)?;
     let old = proxy_var_original();
@@ -466,6 +469,7 @@ pub fn patch_cli(bin_path: &Path) -> PatchSummary {
 }
 
 /// Patch all binary targets of one install (without JS cleanup or bundle resigning).
+#[allow(dead_code)] // Retained for the maintenance API.
 pub fn patch_all(inst: &Path) -> PatchSummary {
     patch_targets_with_changed(inst, binary_targets(inst)).0
 }
@@ -623,6 +627,7 @@ pub(crate) fn repatch_with_hooks(
 
 /// Re-patches every install that needs it, deferring while the Antigravity updater runs.
 /// Returns how many occurrences were re-applied.
+#[allow(dead_code)] // Retained for the maintenance API.
 pub fn repatch_all_installs() -> usize {
     if updater_running() {
         return 0;
@@ -637,6 +642,7 @@ pub fn repatch_all_installs() -> usize {
 }
 
 /// Unpatch all binaries in one install.
+#[allow(dead_code)] // Retained for the maintenance API.
 pub fn unpatch_all(inst: &Path) -> Vec<(String, Result<PatchResult, String>)> {
     binary_targets(inst)
         .into_iter()

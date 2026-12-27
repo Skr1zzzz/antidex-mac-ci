@@ -154,10 +154,12 @@ impl LaunchRoute {
         &self.id
     }
 
+    #[cfg(windows)]
     pub fn generation(&self) -> u64 {
         self.generation
     }
 
+    #[cfg(windows)]
     pub fn same_listener(&self, other: &Self) -> bool {
         self.generation == other.generation && self.id == other.id
     }
@@ -211,6 +213,7 @@ impl Default for Relays {
 }
 
 impl Relays {
+    #[cfg(test)]
     pub async fn launch_route(&self, id: &str, port: u16, account: &Account) -> Result<LaunchRoute, crate::NetworkIssue> {
         let map = self.map.lock().await;
         let relay = map.get(id).filter(|r| r.port == port && r.host == std::net::Ipv4Addr::LOCALHOST && r.live())
@@ -244,12 +247,14 @@ impl Relays {
         })
     }
 
+    #[cfg(windows)]
     pub async fn live_port(&self, id: &str) -> Option<u16> {
         self.map.lock().await.get(id)
             .filter(|r| r.host == std::net::Ipv4Addr::LOCALHOST && r.live())
             .map(|r| r.port)
     }
 
+    #[cfg(windows)]
     pub async fn active_generations(&self) -> Vec<u64> {
         self.map.lock().await.values().filter(|r| r.live()).map(|r| r.generation).collect()
     }
@@ -283,6 +288,7 @@ impl Relays {
     }
 
     /// Same as `ensure`, but refuses to fall back to a different port when `pinned` is unavailable (#270).
+    #[cfg(test)]
     pub async fn ensure_pinned(&self, id: &str, up: Upstream, pinned: u16) -> anyhow::Result<u16> {
         self.ensure_on_inner(id, std::net::Ipv4Addr::LOCALHOST, up, Some(pinned), true).await.map(|(port, _)| port)
     }
@@ -295,6 +301,7 @@ impl Relays {
 
     /// `ensure` on another address of this computer: the cage's relay listens on the host side of the WSL network,
     /// which a guest reaches and nothing outside this computer does. The same upstream, the same no-fallback rules.
+    #[cfg(any(windows, test))]
     pub async fn ensure_on(&self, id: &str, host: std::net::Ipv4Addr, up: Upstream, preferred: Option<u16>) -> anyhow::Result<u16> {
         self.ensure_on_inner(id, host, up, preferred, false).await.map(|(port, _)| port)
     }
@@ -440,6 +447,7 @@ impl Relays {
         }
     }
 
+    #[cfg(windows)]
     pub async fn stop_route(&self, route: &LaunchRoute) {
         let mut map = self.map.lock().await;
         if !route.stopped.is_cancelled() {
@@ -463,6 +471,7 @@ impl Relays {
         }
     }
 
+    #[cfg(windows)]
     pub async fn stop_suffix(&self, suffix: &str) {
         let mut map = self.map.lock().await;
         let ids: Vec<_> = map.keys()
@@ -1080,7 +1089,7 @@ mod tests {
             let mut client = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
             client.write_all(b"CONNECT example.org:443 HTTP/1.1\r\n\r\n").await.unwrap();
             let (mut socket, _) = server.accept().await.unwrap();
-            let header = crate::phone_tunnel::tests::header(&mut socket).await;
+            let header = crate::downloads::tests::header(&mut socket).await;
             assert!(header.starts_with("GET /gw/tunnel?"));
             socket.write_all(b"HTTP/1.1 402 Payment Required\r\nContent-Length: 0\r\n\r\n").await.unwrap();
             drop(socket);

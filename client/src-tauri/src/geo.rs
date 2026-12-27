@@ -36,6 +36,7 @@ pub(crate) fn serialize_exit_ip<S: Serializer>(ip: &str, serializer: S) -> Resul
     }
 }
 
+#[cfg(test)]
 impl Geo {
     pub fn masked(&self) -> Self {
         Self { ip: masked_ip(&self.ip), ..self.clone() }

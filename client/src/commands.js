@@ -20,6 +20,8 @@
         run: () => window.antidexPrograms.checkAntigravity() },
       { label: 'Инструменты ИИ (2FA и CDK)', icon: 'key-round', keywords: '2fa totp cdk парсер код ключ активация cockpit tools инструменты ии',
         run: () => window.shopAccounts.open('parser') },
+      ...(acct.logged_in ? [{ label: 'Телефон · Antidex Mobile', icon: 'smartphone',
+        keywords: 'android apk qr вход', run: go('phone') }] : []),
       ...(profiles.length > 1 ? [{ label: 'Сменить профиль', icon: 'globe', next: 'profiles' }] : []),
       { label: 'Настройки', icon: 'settings', run: go('settings') },
       ...(isWindows && isAdmin() ? [{ label: 'Единый шлюз Cockpit', icon: 'key-round',
@@ -58,7 +60,7 @@
 
   // Only index setting titles, never account details. A result takes focus without pressing any button.
   function settingActions() {
-    const titles = [...document.querySelectorAll('#view-settings .general-setting .s-row:not([hidden]) .s-title')];
+    const titles = [...document.querySelectorAll('#view-settings .general-setting:not([hidden]) .s-row:not([hidden]) .s-title')];
     if (isAdmin()) titles.push($('devModeLabel'));
     return titles.filter(title => isAdmin() || !title.closest('.admin-only')).map(title => ({
       label: title.textContent.trim(),

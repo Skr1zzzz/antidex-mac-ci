@@ -7,7 +7,9 @@
 //! archive, so `patch_ide` can tweak `dist/main.js` inside the archive.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, Read, Seek, SeekFrom};
+#[cfg(test)]
+use std::io::Write;
 use std::path::{Component, Path};
 
 const MAX_HEADER_BYTES: u64 = 16 << 20;
@@ -311,11 +313,13 @@ fn extract_checked(app_asar: &Path, app_dir: &Path) -> io::Result<()> {
 
 /// Keep ranges, not copies of every packed sibling. A malicious header may
 /// reference the same large byte range many times.
+#[cfg(test)]
 enum Blob {
     Original { start: u64, size: u64 },
     Updated,
 }
 
+#[cfg(test)]
 struct Rebuild<'a> {
     base_offset: u64,
     file_len: u64,
@@ -325,6 +329,7 @@ struct Rebuild<'a> {
     blobs: Vec<Blob>,
 }
 
+#[cfg(test)]
 impl Rebuild<'_> {
     fn visit(&mut self, node: &mut serde_json::Value, prefix: &str) -> io::Result<()> {
         if node.get("link").is_some() {
@@ -360,6 +365,7 @@ impl Rebuild<'_> {
 }
 
 /// Rewrites a single packed file atomically, streaming unchanged siblings.
+#[cfg(test)]
 pub fn rewrite_asar_entry(
     app_asar: &Path,
     rel_path: &str,

@@ -176,6 +176,7 @@ pub(crate) fn write_atomic(path: &Path, content: &str) -> std::io::Result<()> {
 
 /// Restores a JS file we rewrote from its pristine backup, and removes the backup.
 /// Returns `Ok(true)` when it restored something, `Ok(false)` when there was nothing of ours to undo.
+#[cfg(test)]
 fn restore_js(target: &Path) -> Result<bool, String> {
     let _lock = crate::ag::fs::PatchLock::acquire(target)?;
     let bak = {
@@ -573,6 +574,7 @@ fn extension_path(inst: &Path) -> PathBuf {
 }
 
 /// Reverts our IDE JS edits for one install. Returns how many files it restored.
+#[cfg(test)]
 pub fn unpatch_ide_js(inst: &Path) -> Vec<(String, Result<bool, String>)> {
     let mut out = Vec::new();
     let app = resources_dir(inst).join("app");

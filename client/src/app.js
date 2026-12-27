@@ -88,6 +88,7 @@ setEdition('user'); // hidden until app_info says otherwise: the user build neve
 function showTab(t) {
   if (t === 'ccfg' && !isAdmin()) $('settingsAdvanced').open = true;
   t = TAB_ALIASES.get(t) || t;
+  if (t === 'phone' && !acct.logged_in) return;
   if (!$('view-' + t)) return;
   const nav = t;
   document.querySelectorAll('#tabs button[data-tab]').forEach(b => {
@@ -822,6 +823,8 @@ $('pOpen').onclick = async () => {
   openingBrowserFor = id;
   renderBrowserAction();
   try {
+    if (isWindows && !await window.connectPrograms.protect('browser', id)) return;
+    if (current?.id !== id || gateNeeded()) return;
     const where = await invoke('open_browser', { id });
     browserOutcomes.set(id, { text: `Браузер открыт · ${where}`, kind: 'ok' });
   } catch (e) {
@@ -957,8 +960,11 @@ async function runCheck(compareDirect = false) {
   if (!current || gateNeeded()) return;
   const id = current.id;
   const previous = profileChecks.get(id);
-  if (previous?.pending) return; // one check per profile at a time
+  // A launch must wait for an in-flight startup check of the same profile.
+  if (previous?.pending) return previous.finished;
   const check = { ...previous, pending: true };
+  let finish;
+  check.finished = new Promise(resolve => { finish = resolve; });
   profileChecks.set(id, check);
   renderCheck();
   document.dispatchEvent(new Event('app:profile-check'));
@@ -977,6 +983,7 @@ async function runCheck(compareDirect = false) {
     check.code = e?.code;
     check.result = null;
   } finally {
+    finish();
     if (profileChecks.get(id) === check) {
       check.at = new Date();
       check.pending = false;
@@ -1082,7 +1089,7 @@ async function initVersion() {
   setEdition(info.edition);
   $('appVer').textContent = 'v' + info.version;
   if (isAdmin()) $('appVer').insertAdjacentHTML('beforeend', '<span class="edition-badge">admin</span>');
-  $('verInfo').textContent = 'Версия ' + info.version + '.';
+  $('verInfo').textContent = info.version;
   $('newsVer').textContent = 'v' + info.version;
   $('newsBody').innerHTML = renderChangelog(info.changelog);
   const seen = localStorage.getItem('seenVersion');

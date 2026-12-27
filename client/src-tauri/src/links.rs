@@ -16,7 +16,9 @@
 //! only, never the path or the query.
 use serde::Serialize;
 use std::env::VarError;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(any(windows, test))]
+use std::path::PathBuf;
 
 /// Set by the launcher on every program it starts (apps.rs); its value is the profile id.
 pub const PROFILE_ENV: &str = "ANTIDEX_PROFILE";
@@ -111,6 +113,7 @@ pub fn route(args: &Args, marker: Result<String, VarError>) -> Route {
 
 /// Split a browser's argument template before inserting any untrusted text. Windows counts
 /// backslashes specially only immediately before a quote. Reject incomplete quoted arguments.
+#[cfg(any(windows, test))]
 fn browser_args(template: &str, url: &str) -> Option<Vec<String>> {
     let mut args = Vec::new();
     let mut inserted = false;
@@ -163,6 +166,7 @@ fn browser_args(template: &str, url: &str) -> Option<Vec<String>> {
 }
 
 /// Only pass a link to a browser executable as one complete argument.
+#[cfg(any(windows, test))]
 pub fn previous_launch(command: &str, url: &str) -> Option<(PathBuf, Vec<String>)> {
     if !valid_url(url) { return None; }
     let (exe, rest) = split_command(command)?;
@@ -225,7 +229,7 @@ impl Scope {
         Self { base: String::new() }
     }
 
-    #[cfg(test)]
+    #[cfg(all(windows, test))]
     pub fn under(path: &str) -> Self {
         Self { base: format!("{path}\\") }
     }
@@ -269,6 +273,7 @@ impl Scope {
 
     /// The browser that handled web links before Antidex: the command saved at registration, else the Chrome or Edge
     /// command when Windows has one (the route for a link when nothing was saved).
+    #[cfg(windows)]
     pub fn previous_command(&self) -> Option<String> {
         reg::get(reg::Root::CurrentUser, &self.saved_key(), "PreviousCommand")
             .or_else(|| ["ChromeHTML", "MSEdgeHTM"].iter().find_map(|id| self.progid_command(id)))

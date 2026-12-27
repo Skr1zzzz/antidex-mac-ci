@@ -30,9 +30,13 @@ use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use crate::links;
 
+#[cfg(not(windows))]
 const BEGIN: &str = "# >>> antidex claude >>>";
+#[cfg(not(windows))]
 const END: &str = "# <<< antidex claude <<<";
+#[cfg(not(windows))]
 const OLD_BEGIN: &str = "# >>> claude-ua guard >>>";
+#[cfg(not(windows))]
 const OLD_END: &str = "# <<< claude-ua guard <<<";
 const NO_PROXY: &str = "localhost,127.0.0.1,::1";
 /// The hook as Claude Code runs it (through a shell, so `$HOME` works for the managed copy too). On Windows Claude Code
@@ -193,6 +197,7 @@ const RC_PATH: &str = "export PATH=\"$HOME/.antidex/bin:$PATH\"";
 #[cfg(not(windows))]
 const RC_FULL: &str = "export PATH=\"$HOME/.antidex/bin:$PATH\"\nunalias claude 2>/dev/null\nclaude() { \"$HOME/.antidex/bin/claude\" \"$@\"; }";
 
+#[cfg(not(windows))]
 const GUARD: &str = r#"#!/bin/bash
 # Antidex: `claude` in any terminal goes only through the Antidex proxy of the chosen profile.
 # Written by Antidex. ~/.antidex/route is rewritten when the profile or its exit changes.
@@ -269,6 +274,7 @@ exec /usr/bin/sandbox-exec -p "(version 1)(allow default)(deny network*)
 (deny process-exec (literal \"/usr/bin/open\"))" "$REAL" "$@"
 "#;
 
+#[cfg(not(windows))]
 const GATE: &str = r#"#!/bin/bash
 # Antidex prompt gate (UserPromptSubmit hook), written by Antidex. Runs inside Claude Code however it was started,
 # editor extensions included. No prompt leaves unless Claude Code's proxy is the Antidex relay and its exit is the
@@ -326,6 +332,7 @@ exit 2
 
 /// The Desktop shortcut, like the hand-made `Claude-Proxy.command`, but with nothing of the proxy in it: it starts
 /// `claude` through the guard, which reads the route Antidex keeps current (and opens Antidex when it is closed).
+#[cfg(any(target_os = "macos", test))]
 const SHORTCUT: &str = r#"#!/bin/bash
 # antidex-claude-shortcut
 # Antidex: Claude Code через прокси Antidex. Двойной клик — Терминал с Claude.
@@ -343,6 +350,7 @@ fi
 exit "$code"
 "#;
 
+#[cfg(not(windows))]
 const OPEN_URL: &str = r#"#!/bin/bash
 # Antidex: Claude Code's BROWSER, written by Antidex. The link goes to the Antidex browser (the profile's IP,
 # timezone and fingerprint), never to Safari or the default browser. It is also copied and printed in case
@@ -623,6 +631,7 @@ fn strip_marked(text: &str, marks: &[(&str, &str)]) -> String {
 }
 
 /// Text without our block and without the hand-made `claude-ua` block.
+#[cfg(not(windows))]
 fn strip_blocks(text: &str) -> String {
     strip_marked(text, &[(BEGIN, END), (OLD_BEGIN, OLD_END)])
 }
@@ -646,6 +655,7 @@ fn merge_hosts(existing: &str, install: bool) -> String {
 }
 
 /// Our block at the very end (after anything that edits PATH), the old ones gone.
+#[cfg(not(windows))]
 fn put_block(text: &str, body: &str) -> String {
     let mut out = strip_blocks(text);
     if !out.is_empty() && !out.ends_with('\n') {
@@ -915,6 +925,7 @@ fn clean_old(p: &Paths) {
 
 /// The Desktop shortcut: put there the first time (`first`), refreshed over our own copy later, never over a file
 /// that is not ours. Ok(true) when it is in place.
+#[cfg(any(target_os = "macos", test))]
 fn write_shortcut(p: &Paths, first: bool) -> crate::R<bool> {
     let path = p.shortcut();
     if !path.parent().is_some_and(Path::is_dir) {
@@ -1217,6 +1228,7 @@ pub fn claude_route_status(app: tauri::State<'_, crate::App>) -> Status {
              off: installed && paths.as_ref().is_some_and(Paths::off) }
 }
 
+#[cfg(windows)]
 pub(crate) fn is_off() -> bool {
     SUPPORTED && home_paths().ok().is_some_and(|p| p.installed() && p.off())
 }
@@ -1390,6 +1402,7 @@ pub async fn claude_power(app: tauri::State<'_, crate::App>, window: tauri::Webv
 ///   through the relay.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub enum Kind {
     Code,
     Jetbrains,
@@ -1400,6 +1413,7 @@ pub enum Kind {
 
 /// A place to work found on this Mac.
 #[derive(Debug)]
+#[cfg(any(target_os = "macos", test))]
 struct Tool {
     id: String,
     /// apps: as Finder shows them (the bundle's name without `.app`)
@@ -1419,12 +1433,18 @@ struct Tool {
     sub: &'static str,
 }
 
+#[cfg(any(target_os = "macos", test))]
 const CLAUDE_EXTENSION: &str = "anthropic.claude-code";
+#[cfg(any(target_os = "macos", test))]
 const AS_IS: &str = "Откроется как есть";
+#[cfg(any(target_os = "macos", test))]
 const IN_TERMINAL: &str = "Откроется в Терминале, сеть через прокси";
+#[cfg(any(target_os = "macos", test))]
 const CLAUDE_HERE: &str = "claude здесь идёт через прокси";
+#[cfg(any(target_os = "macos", test))]
 const STRICT_PROXY: &str = "Запускается через прокси профиля";
 
+#[cfg(any(target_os = "macos", test))]
 impl Tool {
     /// Claude Code is in this editor already: the extension's folder, or a plugin named after Claude.
     fn has_claude(&self) -> bool {
@@ -1471,6 +1491,7 @@ impl Tool {
 
 /// Other apps people code in, by their Finder name (`exact`: the whole name, else its start). Claude Code has no
 /// extension in them.
+#[cfg(any(target_os = "macos", test))]
 struct Known {
     stem: &'static str,
     exact: bool,
@@ -1480,6 +1501,7 @@ struct Known {
     sub: &'static str,
 }
 
+#[cfg(any(target_os = "macos", test))]
 const KNOWN: &[Known] = &[
     // Xcode's own Claude sign-in goes past the proxy, so the hosts block shuts it
     Known { stem: "xcode", exact: false, kind: Kind::App, folder: true, tag: "Claude закрыт",
@@ -1504,12 +1526,14 @@ const KNOWN: &[Known] = &[
 
 /// Command line agents. `hint`: a word the real file's path must hold where the command name alone is shared with
 /// another tool (AWS has a `copilot` too).
+#[cfg(any(target_os = "macos", test))]
 struct AgentDef {
     bin: &'static str,
     name: &'static str,
     hint: Option<&'static str>,
 }
 
+#[cfg(any(target_os = "macos", test))]
 const AGENTS: &[AgentDef] = &[
     AgentDef { bin: "codex", name: "Codex CLI", hint: None },
     AgentDef { bin: "agy", name: "Antigravity CLI", hint: None },
@@ -1529,11 +1553,13 @@ const AGENTS: &[AgentDef] = &[
 ];
 
 /// A folder name from an app's own file is used only when it is one plain name (no path, no `..`).
+#[cfg(any(target_os = "macos", test))]
 fn plain_name(s: &str) -> bool {
     !s.is_empty() && s != "." && s != ".." && s.chars().all(|c| c.is_ascii_alphanumeric() || "._- ".contains(c))
 }
 
 /// `.vscode-insiders` → `vscode-insiders`, `IntelliJIdea2025.2` → `intellijidea2025-2`: an id that is also a file name.
+#[cfg(any(target_os = "macos", test))]
 fn slug(s: &str) -> String {
     let mut out = String::new();
     for c in s.chars().map(|c| c.to_ascii_lowercase()) {
@@ -1546,16 +1572,19 @@ fn slug(s: &str) -> String {
     out.trim_end_matches('-').to_string()
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn read_json(path: &Path) -> Option<serde_json::Value> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn finder_name(bundle: &Path) -> String {
     bundle.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 /// VS Code or a fork: `Contents/Resources/app/product.json` names its command (`applicationName`) and its folder in
 /// the home folder (`dataFolderName`; the extensions are in `<it>/extensions`).
+#[cfg(any(target_os = "macos", test))]
 fn code_app(bundle: &Path, home: &Path) -> Option<Tool> {
     let app = bundle.join("Contents/Resources/app");
     let product = read_json(&app.join("product.json"))?;
@@ -1577,6 +1606,7 @@ fn code_app(bundle: &Path, home: &Path) -> Option<Tool> {
 
 /// A JetBrains IDE or Android Studio: `Contents/product-info.json` names its folder; the plugins are in
 /// `~/Library/Application Support/{JetBrains|Google}/<it>/plugins`. Gateway (a remote client) is not an editor here.
+#[cfg(any(target_os = "macos", test))]
 fn jetbrains_app(bundle: &Path, home: &Path) -> Option<Tool> {
     let info = read_json(&bundle.join("Contents/product-info.json"))?;
     let data = info["dataDirectoryName"].as_str().filter(|s| plain_name(s))?;
@@ -1599,6 +1629,7 @@ fn jetbrains_app(bundle: &Path, home: &Path) -> Option<Tool> {
 }
 
 /// One of the other IDEs or terminals, by its Finder name.
+#[cfg(any(target_os = "macos", test))]
 fn known_app(bundle: &Path) -> Option<Tool> {
     let name = finder_name(bundle);
     let lower = name.to_lowercase();
@@ -1620,6 +1651,7 @@ fn known_app(bundle: &Path) -> Option<Tool> {
     })
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn is_hidden_or_backup(path: &Path) -> bool {
     let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
         return true;
@@ -1627,6 +1659,7 @@ fn is_hidden_or_backup(path: &Path) -> bool {
     name.starts_with('.') || name.ends_with(".old") || name.starts_with("antidex-bak-")
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn is_app(path: &Path) -> bool {
     !is_hidden_or_backup(path)
         && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("app"))
@@ -1635,6 +1668,7 @@ fn is_app(path: &Path) -> bool {
 
 /// The apps in these folders and one level of folders inside them (JetBrains Toolbox, a «Dev» folder).
 /// Hidden staging directories (e.g. `.antidex-app-new-*`) and backup folders are never scanned.
+#[cfg(any(target_os = "macos", test))]
 fn app_bundles(roots: &[PathBuf]) -> Vec<PathBuf> {
     let sorted = |dir: &Path| -> Vec<PathBuf> {
         let mut paths: Vec<PathBuf> = std::fs::read_dir(dir).map(|e| e.flatten().map(|e| e.path()).collect()).unwrap_or_default();
@@ -1659,6 +1693,7 @@ fn app_bundles(roots: &[PathBuf]) -> Vec<PathBuf> {
 
 /// True for a real Electron desktop bundle on macOS (Antigravity 2.0, Claude Desktop), not a thin shell/AppleScript
 /// wrapper or one of Antidex's own Dock launchers.
+#[cfg(any(target_os = "macos", test))]
 fn is_electron_desktop_bundle(bundle: &Path) -> bool {
     let resources = bundle.join("Contents/Resources");
     if resources.join("app.asar").is_file()
@@ -1676,6 +1711,7 @@ fn is_electron_desktop_bundle(bundle: &Path) -> bool {
 
 /// Electron desktop AI apps without VS Code's `product.json` (Antigravity 2.0, Claude Desktop).
 /// They run through `gui_apps::strict_launch` (sandbox + proxy env/flags + Antigravity eligibility patch).
+#[cfg(any(target_os = "macos", test))]
 fn desktop_electron_app(bundle: &Path) -> Option<Tool> {
     let name = finder_name(bundle);
     let lower = name.to_lowercase();
@@ -1690,8 +1726,6 @@ fn desktop_electron_app(bundle: &Path) -> Option<Tool> {
         "code-claude"
     } else if lower == "codex" || lower.starts_with("codex ") {
         "code-codex"
-    } else if lower == "t3 code" || lower.starts_with("t3 code ") {
-        "code-t3code"
     } else if lower == "opencode" {
         "code-opencode"
     } else if lower == "openclaw" {
@@ -1715,6 +1749,7 @@ fn desktop_electron_app(bundle: &Path) -> Option<Tool> {
 /// Keep stable card ids across bundle variants. Kind::Code without add-ons selects the
 /// strict launcher (including its running-instance check and restart prompt) in both
 /// claude_open and the Programs UI. Telegram instead needs its own SOCKS confirmation.
+#[cfg(any(target_os = "macos", test))]
 fn proxy_desktop_app(bundle: &Path) -> Option<Tool> {
     let name = finder_name(bundle);
     let lower = name.to_lowercase();
@@ -1752,6 +1787,7 @@ pub(crate) fn telegram_socks_url(port: u16) -> String {
 /// Every app to work in: any VS Code fork, Electron AI desktop app (Antigravity 2.0, Claude Desktop, ChatGPT),
 /// JetBrains IDE, Telegram, native ChatGPT, Cockpit Tools, and the other IDEs and terminals by name.
 /// The first copy wins (/Applications before ~/Applications); sorted by name.
+#[cfg(any(target_os = "macos", test))]
 fn find_apps(home: &Path, roots: &[PathBuf]) -> Vec<Tool> {
     let mut found: Vec<Tool> = Vec::new();
     for bundle in app_bundles(roots) {
@@ -1773,6 +1809,7 @@ fn find_apps(home: &Path, roots: &[PathBuf]) -> Vec<Tool> {
 
 /// Where command line agents get installed: the user's own bins (Google Antigravity CLI, npm, bun, cargo, go, volta,
 /// pnpm, nvm's Node versions, newest first) and Homebrew's.
+#[cfg(any(target_os = "macos", test))]
 fn agent_dirs(home: &Path) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = [
         ".antidex/tools/bin", ".antidex/tools/node/bin",
@@ -1790,6 +1827,7 @@ fn agent_dirs(home: &Path) -> Vec<PathBuf> {
     dirs
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn is_exe(path: &Path) -> bool {
     #[cfg(unix)]
     {
@@ -1803,6 +1841,7 @@ fn is_exe(path: &Path) -> bool {
 }
 
 /// The command line agents installed in these folders.
+#[cfg(any(target_os = "macos", test))]
 fn find_agents(dirs: &[PathBuf]) -> Vec<Tool> {
     AGENTS.iter().filter_map(|agent| {
         let path = dirs.iter().map(|dir| dir.join(agent.bin)).find(|p| is_exe(p))?;
@@ -1956,7 +1995,7 @@ pub async fn claude_open(handle: tauri::AppHandle, app: tauri::State<'_, crate::
         }
         let home = p.home.clone();
         let tool = find_tools(&home).into_iter().find(|t| t.id == env).ok_or("Этого больше нет на Маке")?;
-        // Strict desktop apps (Antigravity, Claude Desktop, T3 Code…) and CLI agents run inside their own per-process
+        // Strict desktop apps (Antigravity, Claude Desktop…) and CLI agents run inside their own per-process
         // relay_only sandbox — they work immediately once a profile proxy is ready, without requiring the Claude Code toggle.
         if tool.is_strict_desktop() {
             let outcome = crate::gui_apps::strict_launch(&handle, &app, &id, &tool.id, false).await.map_err(|err| crate::launch_error_text(&err))?;
@@ -2652,6 +2691,7 @@ fn guard_check(p: &Paths, first: Option<&Path>) -> crate::checks::Check {
 
 /// Where a new terminal finds `claude`: the first match along `dirs` with the system's program endings (Windows:
 /// PATHEXT order inside each folder, as cmd and PowerShell look it up).
+#[cfg(any(windows, test))]
 pub fn first_claude(dirs: &[PathBuf], endings: &[&str], exists: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
     dirs.iter().flat_map(|dir| endings.iter().map(move |end| dir.join(format!("claude{end}")))).find(|path| exists(path))
 }

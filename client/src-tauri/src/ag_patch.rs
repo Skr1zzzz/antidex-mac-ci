@@ -17,18 +17,21 @@
 //! This module re-exports the stable `ag_patch` public API and hosts the contract test suite.
 
 pub use crate::ag::fs::kill_affected_processes;
+#[allow(unused_imports)] // Keep the existing re-export surface for internal tooling.
 pub use crate::ag::orchestrate::{
-    patch_all, patch_all_installs, patch_cli, patch_eligibility, patch_install,
-    patch_install_bundle, patch_proxy_var, repatch_all_installs, repatch_if_needed,
+    patch_all, patch_all_installs, patch_cli, patch_install,
+    patch_install_bundle, repatch_all_installs, repatch_if_needed,
     repatch_targets, unpatch_all, unpatch_eligibility, unpatch_proxy_var, PatchResult,
     PatchSummary, RepatchOutcome,
 };
+#[allow(unused_imports)] // Keep the existing re-export surface for internal tooling.
 pub use crate::ag::signatures::{
     eligibility_field_signatures, inspect, proxy_var_original, proxy_var_rename,
 };
 pub use crate::ag::status::{patch_status, AgPatchStatus};
+#[allow(unused_imports)] // Keep the existing re-export surface for internal tooling.
 pub use crate::ag::targets::{
-    binary_targets, bundle_binary_targets, bundle_fingerprint, cli_targets, describe_targets,
+    binary_targets, bundle_binary_targets, cli_targets, describe_targets,
     installs, updater_running,
 };
 
@@ -39,7 +42,9 @@ use std::path::PathBuf;
 #[cfg(test)]
 use crate::ag::fs::is_permission_err_text;
 #[cfg(test)]
-use crate::ag::orchestrate::patch_js_for_install;
+use crate::ag::orchestrate::{patch_eligibility, patch_js_for_install, patch_proxy_var};
+#[cfg(any(target_os = "macos", test))]
+pub use crate::ag::targets::bundle_fingerprint;
 #[cfg(test)]
 use crate::ag::signatures::{count_occurrences, replace_all};
 #[cfg(test)]
@@ -512,7 +517,6 @@ mod tests {
 
     #[test]
     fn repatch_defers_and_preserves_version_b_across_every_race_window() {
-        use crate::ag::fs::{sha256_bytes, write_binary_checked_with_hooks, WriteError};
         use crate::ag::orchestrate::repatch_with_hooks;
 
         let dir = tempfile::tempdir().unwrap();
@@ -574,12 +578,12 @@ mod tests {
 
         // 4. Before retry after a lock error, version B replaces version A: retry must NOT write stale A!
         fs::write(&bin, ver_a).unwrap();
-        let orig_hash = sha256_bytes(ver_a);
-        let patched_a = b"VER_A__ inexigible AG_LS_PROXY __END_A";
-        // Hold bin open with exclusive write-deny share mode on Windows, or verify the retry check directly.
         #[cfg(windows)]
         {
+            use crate::ag::fs::{sha256_bytes, write_binary_checked_with_hooks, WriteError};
             use std::os::windows::fs::OpenOptionsExt;
+            let orig_hash = sha256_bytes(ver_a);
+            let patched_a = b"VER_A__ inexigible AG_LS_PROXY __END_A";
             let holder = std::cell::RefCell::new(Some(
                 fs::OpenOptions::new().read(true).share_mode(0).open(&bin).unwrap(),
             ));

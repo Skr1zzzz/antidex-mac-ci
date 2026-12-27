@@ -63,7 +63,8 @@
   // ---------- settings: contents on the left, a way back (arrow, Esc)
   const SETTINGS_SECTIONS = [   // [section title id or text, icon]
     ['Интерфейс', 'sliders-horizontal'],
-    ['Аккаунт и поддержка', 'circle-user-round'], ['О программе', 'info'],
+    ['Защита Windows', 'shield-check'], ['Аккаунт и телефон', 'circle-user-round'],
+    ['Поддержка и документы', 'headphones'], ['О программе', 'info'],
   ];
   const settingsPage = document.querySelector('#view-settings .settings-page');
   const settingsView = $('view-settings');

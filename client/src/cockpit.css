@@ -26,7 +26,7 @@
   .cockpit-cli-actions { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 }
 
-/* Account section in Settings. */
+/* Accounts, CLI launchers and advanced settings in AI Tools. */
 #cockpitCard { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 #cockpitCard .s-row { flex-wrap: wrap; }
 #cockpitCard .s-copy { flex-basis: 185px; }
@@ -41,16 +41,27 @@
 #cockpitCard .cockpit-auto { display: flex; flex-wrap: wrap; gap: 12px; }
 #cockpitCard .cockpit-auto label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 #cockpitCard input[type="checkbox"]:not([role="switch"]) { width: 16px; height: 16px; accent-color: var(--accent); }
-.cockpit-advanced { margin-top: 6px; }
+.cockpit-advanced { margin-block: 4px 8px; min-width: 0; }
 .cockpit-advanced > summary {
-  cursor: pointer; list-style: none; padding: 6px 2px;
+  cursor: pointer; list-style: none; padding: 9px 3px;
   color: var(--sub); font-size: var(--type-sm); font-weight: 500;
   display: inline-flex; align-items: center; gap: 6px;
 }
 .cockpit-advanced > summary:hover { color: var(--text); }
 .cockpit-advanced > summary::before { content: '▸'; font-size: 11px; transition: transform .15s; }
 .cockpit-advanced[open] > summary::before { transform: rotate(90deg); }
-.cockpit-advanced > .settings { margin-top: 6px; }
+.cockpit-advanced > .settings { margin-top: 4px; }
+#cockpitAdvanced .settings > .s-row, #cockpitCard .cockpit-cli { padding: 12px 14px; gap: 10px 16px; }
+#cockpitAdvanced .s-sub { line-height: 1.5; text-wrap: pretty; }
+#cockpitAdvanced .s-sub:empty { display: none; }
+#cockpitAdvanced .s-copy { flex-basis: 240px; min-width: 0; }
+#cockpitAdvanced .btn, #cockpitMode button { white-space: nowrap; }
+#cockpitMode { flex: 0 1 auto; }
+@container (max-width: 520px) {
+  #cockpitAdvanced .s-row:not(:has(.pl-switch)) > .s-copy { flex-basis: 100%; }
+  #cockpitAdvanced #cockpitMode { width: 100%; }
+  #cockpitMode button { flex: 1 1 auto; }
+}
 #cockpitPort { width: 96px; padding: 6px 9px; color: var(--text); background: var(--well);
   border: 1px solid var(--line); border-radius: var(--radius-control); }
 #cockpitGroups:empty { display: none; }

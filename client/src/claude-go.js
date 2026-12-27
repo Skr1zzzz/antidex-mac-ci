@@ -52,9 +52,9 @@
   }
 
   // a result fades after a while; progress and errors stay until the next action
-  function hint(text, kind = '') {
+  function hint(text, kind = '', trafficTool = null) {
     clearTimeout(noteTimer);
-    note = { text, kind };
+    note = { text, kind, trafficTool };
     const page = $('mhPageHint');
     if (page) { page.textContent = text; page.hidden = !text; if (kind) page.dataset.kind = kind; else delete page.dataset.kind; }
     if (text && kind === 'ok') noteTimer = setTimeout(() => hint(''), 12000);
@@ -118,7 +118,7 @@
       ? 'Браузер Antidex и Claude Code не выйдут в сеть напрямую.'
       : $('homeSub').textContent;
     for (const b of document.querySelectorAll('#mhEnvs .mh-row')) {
-      // the cage, a program to install, Mac strict-only desktop apps (Antigravity/Claude/T3/OpenCode/OpenClaw),
+      // the cage, a program to install, Mac strict-only desktop apps (Antigravity/Claude/OpenCode/OpenClaw),
       // and Mac sandboxed CLI agents run through the profile relay directly without needing the Claude hosts toggle
       const envId = b.dataset.env || '';
       const explains = envId === 'cage' || /^(install|web|get)-/.test(envId);
@@ -128,14 +128,18 @@
       }
       b.classList.toggle('mh-off', explains && (!ready() || (!isOn() && !/^(install|web|get)-/.test(envId))));
     }
-    for (const p of document.querySelectorAll('#mhEnvs .mh-item:not(.has-strict) > .mh-strict')) {
+    for (const p of document.querySelectorAll('#mhEnvs .mh-item > .mh-mac-launch')) {
       if (p.dataset.busy !== '1') {
         for (const c of p.querySelectorAll('.mh-chip')) c.disabled = busy || !ready();
       }
     }
     // the browser does not wait for the switch: it has its own proxy and fingerprint (home.js decides when it can open)
-    $('mhBrowser').disabled = $('homeBrowser').disabled;
-    $('mhBrowserSub').textContent = browserReady ? 'claude.ai · отпечаток профиля' : 'Ставится один раз';
+    const browser = win && browserReady && window.connectPrograms.tool('browser');
+    const protection = browser && window.connectPrograms.protectionLabel(browser);
+    $('mhBrowser').disabled = $('homeBrowser').disabled || window.connectPrograms.protectionBusy('browser');
+    $('mhBrowserSettings').hidden = !protection;
+    $('mhBrowserGo').hidden = !!protection;
+    $('mhBrowserSub').textContent = protection || (browserReady ? 'claude.ai · отпечаток профиля' : 'Ставится один раз');
     syncQuickAi(state);
     $('mhBrowserGo').textContent = browserReady ? 'Открыть' : 'Установить';
     if (filteredBrowserReady !== browserReady) filterPrograms();
@@ -312,35 +316,21 @@
     button.onclick = () => openEnv(env, button);
     if (tasks.has(env.id)) requestAnimationFrame(() => paintTask(env.id));
     // a Windows program: «…» at the row's end opens its card (strict mode, sign-in links, the shortcut, launch)
-    if (win && (env.kind === 'app' || env.id === 'terminal') && env.shortcut) {
+    const tool = win && window.connectPrograms.tool(env.id);
+    if (win && (env.shortcut || window.connectPrograms.supportsStrict(tool))) {
       const item = document.createElement('div');
       item.className = 'mh-item has-act';
       const act = document.createElement('button');
       act.type = 'button';
       act.className = 'mh-row-act';
-      act.title = 'Строгий режим, ссылки входа, ярлык';
+      act.title = 'Настройки программы';
       act.setAttribute('aria-label', `Настройки программы · ${env.name}`);
       act.setAttribute('aria-haspopup', 'dialog');
       act.innerHTML = uiIcon('ellipsis');
       act.onclick = () => openProgramCard(env, button, act);
       item.append(button);
-      // screen 05: «Строгий режим» right in the row, for a program the firewall can hold
-      const tool = window.connectPrograms?.tool(env.id);
-      if (tool?.can_strict) {
-        item.classList.add('has-strict');
-        sub.textContent = strictWord(tool);
-        const sw = document.createElement('label');
-        sw.className = 'mh-strict';
-        sw.title = 'Брандмауэр Windows не пустит программу в интернет мимо прокси';
-        sw.innerHTML = '<span class="mh-strict-label">Строгий режим</span><span class="pl-switch"><input type="checkbox" role="switch"><span></span></span>';
-        const input = sw.querySelector('input');
-        input.dataset.strictRow = env.id;
-        input.setAttribute('aria-label', `Строгий режим · ${env.name}`);
-        input.checked = tool.strict === 'on';
-        input.disabled = input.indeterminate = strictBusy.has(env.id);
-        input.onchange = () => setRowStrict(env, input);
-        item.append(sw);
-      }
+      const protection = window.connectPrograms.protectionLabel(tool);
+      if (protection) button.title = sub.textContent = protection;
       item.append(act);
       return item;
     }
@@ -399,7 +389,7 @@
   let programFilter = 'all', filteredBrowserReady;
   // Filter in place. A row may own an open Dock confirmation, a running task or an inspection result.
   function filterPrograms(next = programFilter) {
-    const browser = $('mhBrowser');
+    const browser = $('mhBrowserItem');
     filteredBrowserReady = browserReady;
     const sets = { all: [browser], installed: browserReady ? [browser] : [], apps: [browser], agents: [] };
     for (const button of envs.querySelectorAll('.mh-row')) {
@@ -577,6 +567,8 @@
     for (const r of envs.querySelectorAll('.mh-row')) r.classList.toggle('on', r.dataset.env === id);
   }
   $('mhBrowser').onclick = () => { hint(''); $('homeBrowser').click(); };
+  $('mhBrowserSettings').onclick = () => openProgramCard(
+    { id: 'browser', name: 'Браузер Antidex' }, $('mhBrowser'), $('mhBrowserSettings'));
   $('mhRetry').onclick = () => { hint(''); $('homeCheck').click(); };
   $('mhSupport').onclick = () => $('supportOpen').click();
   async function openEnv(env, button) {
@@ -648,7 +640,7 @@
   }
 
   // the terminal's strict mode closes the console agents found on this PC: a new one (agy) makes it stale, so it is made
-  // again at once (one administrator prompt) when it was on
+  // again after an agent install if protection was enabled
   let terminalStrictQueued = false;
   async function refreshTerminalStrict(op) {
     if (strictBusy.has('terminal')) {
@@ -665,21 +657,13 @@
       return;
     }
     const terminal = window.connectPrograms?.tool('terminal');
-    if (terminal?.strict !== 'stale') return;
+    if (terminal?.strict !== 'stale' || window.connectPrograms.isStrictOptedOut('terminal')) return;
     setStrictBusy('terminal', true);
     try {
-      if (op.valid()) hint('Обновляю строгий режим терминала, чтобы он закрыл и новый агент: Windows спросит права администратора');
-      // The interactive switch requires a checked profile. Repairing an existing local rule does not.
-      if (typeof hasWorkingProfile === 'function' && !hasWorkingProfile()) {
-        await invoke('connect_strict', { tool: 'terminal', path: terminal.path, on: true });
-        await window.connectPrograms.reload();
-        if (window.connectPrograms.tool('terminal')?.strict !== 'on') throw new Error('Не удалось подтвердить правило брандмауэра');
-      } else {
-        await window.connectPrograms.strict('terminal', true);
-        if (window.connectPrograms.tool('terminal')?.strict !== 'on') throw new Error('Не удалось подтвердить правило брандмауэра');
-      }
-      if (op.valid()) hint('Строгий режим терминала обновлён: новый агент тоже не выйдет мимо прокси', 'ok');
-    } catch (e) { if (op.valid()) hint(`Строгий режим терминала не обновился: ${launchErrorMessage(e)}. Включи его заново в строке терминала`, 'err'); }
+      if (op.valid()) hint('Обновляю защиту терминала…');
+      await window.connectPrograms.strict('terminal', true);
+      if (op.valid()) hint('Защита терминала обновлена', 'ok');
+    } catch (e) { if (op.valid()) hint(launchErrorMessage(e), 'err'); }
     finally { setStrictBusy('terminal', false); }
   }
 
@@ -715,9 +699,7 @@
     row.classList.toggle('is-done', t?.state === 'done');
     if (!t) {
       bar?.remove();
-      const strict = row.closest('.mh-item')?.querySelector('input[data-strict-row]');
-      if (sub && strict) sub.textContent = strictWord(window.connectPrograms?.tool(id));
-      else if (sub && row.title) sub.textContent = row.title;
+      if (sub) sub.textContent = (win && window.connectPrograms.protectionLabel(window.connectPrograms.tool(id))) || row.title;
       return;
     }
     const n = t.steps.length, inStep = t.total ? Math.min(1, t.done / t.total) : t.state === 'done' ? 1 : .35;
@@ -733,10 +715,9 @@
 
   // ---------- Windows: a program Antidex installs (install_program): through the relay, signature checked, a silent
   // install, then optional shortcut management. The steps show in its row and in the line under the switch.
-  const PHONE_ONLY_INSTALLS = new Set(['caddy', 't3-cli']);
   const installs = new Map();
   listen('install-step', ({ payload: p }) => {
-    if (!p || PHONE_ONLY_INSTALLS.has(p.program)) return;
+    if (!p) return;
     const op = installs.get(p.program);
     if (op && !op.valid()) return;
     hint(`${p.label}: ${p.text}`);
@@ -914,11 +895,6 @@
     }
   }
 
-  const strictWord = tool => {
-    const base = tool?.strict === 'on' ? 'Строгий режим включён'
-      : tool?.strict === 'stale' ? 'После обновления включи строгий режим заново' : 'Строгий режим выключен';
-    return tool?.shortcut_managed ? `${base} · Ярлык через Antidex` : base;
-  };
   function setStrictBusy(id, pending) {
     if (pending) strictBusy.add(id); else strictBusy.delete(id);
     paintRowStrict(id);
@@ -928,26 +904,18 @@
       queueMicrotask(() => refreshTerminalStrict(profileOperation()));
     }
   }
-  // the row's switch and its line follow the program's strict state (after the row's or the card's switch)
   function paintRowStrict(id) {
-    const input = document.querySelector(`input[data-strict-row="${CSS.escape(id)}"]`);
-    if (!input) return;
-    const tool = window.connectPrograms.tool(id);
-    input.checked = tool?.strict === 'on';
-    input.disabled = input.indeterminate = strictBusy.has(id);
-    const sub = input.closest('.mh-item')?.querySelector('.mh-row-text > span');
-    if (sub) sub.textContent = strictWord(tool);
+    if (id === 'browser') { render(); return; }
+    if (tasks.has(id)) return;
+    const row = document.querySelector(`#mhEnvs .mh-row[data-env="${CSS.escape(id)}"]`);
+    const sub = row?.querySelector('.mh-row-text > span');
+    const label = window.connectPrograms.protectionLabel(window.connectPrograms.tool(id));
+    if (sub && label) row.title = sub.textContent = label;
   }
-  // the row's strict switch: the same firewall rule as the card's (one administrator prompt)
-  async function setRowStrict(env, input) {
-    if (strictBusy.has(env.id)) return;
-    const want = input.checked;
-    setStrictBusy(env.id, true);
-    hint(want ? `Ставлю правило брандмауэра для ${env.name}: Windows спросит права администратора` : `Убираю правило брандмауэра для ${env.name}…`);
-    try { await window.connectPrograms.strict(env.id, want); hint(want ? `${env.name}: строгий режим включён` : `${env.name}: строгий режим выключен`, 'ok'); }
-    catch (e) { hint(launchErrorMessage(e), 'err'); }
-    finally { setStrictBusy(env.id, false); }
-  }
+  document.addEventListener('connect:protection', ({ detail: id }) => {
+    paintRowStrict(id);
+    if (pc?.env.id === id) paintProgramCard();
+  });
   // ---------- Windows: a program's card (direction A, screen 06): strict mode, sign-in links, the shortcut and «Запустить
   // через прокси». Opened by «…» at the row's end; the row itself still starts the program at once.
   let pc = null;   // { env, button, act }
@@ -958,29 +926,31 @@
     app.replaceChildren();
     const brand = !pc.env.img && window.brandIcon?.(pc.env.id);
     app.style.background = '';
-    if (pc.env.img) { const img = new Image(); img.src = pc.env.img; img.alt = ''; app.className = 'mh-app img pc-app'; app.append(img); }
+    const browser = pc.env.id === 'browser';
+    if (browser) { app.className = 'mh-app browser pc-app'; app.innerHTML = uiIcon('globe'); }
+    else if (pc.env.img) { const img = new Image(); img.src = pc.env.img; img.alt = ''; app.className = 'mh-app img pc-app'; app.append(img); }
     else if (brand) { app.className = 'mh-app brand pc-app'; app.innerHTML = brand.svg; app.style.background = brand.tile; }
     else { app.className = 'mh-app letter pc-app'; app.textContent = pc.env.name[0]; }
     $('pcName').textContent = pc.env.name;
-    const strictOk = !!tool?.can_strict;
-    const pending = strictBusy.has(pc.env.id);
+    const strictOk = window.connectPrograms.supportsStrict(tool);
+    const pending = strictBusy.has(pc.env.id) || window.connectPrograms.protectionBusy(pc.env.id);
     $('pcStrictRow').hidden = !strictOk;
-    $('pcStrict').checked = tool?.strict === 'on';
+    $('pcStrict').checked = tool?.strict === 'on' || !window.connectPrograms.isStrictOptedOut(pc.env.id);
     $('pcStrict').disabled = $('pcStrict').indeterminate = pending;
-    $('pcStrictSub').textContent = pending ? 'Меняю правило брандмауэра…'
-      : tool?.strict === 'unknown' ? 'Не удалось проверить правило брандмауэра' : '';
+    $('pcShortcutRow').hidden = !pc.env.shortcut;
+    $('pcLinksRow').hidden = browser;
     const s = linkState;
     const on = !!s?.registered && !!s?.chosen;
     $('pcLinksSub').textContent = on ? 'Включено для всех программ, запущенных через Antidex' : 'Выключено: вход откроется в обычном браузере';
     $('pcLinks').classList.toggle('pc-on', on);
     if (on) { $('pcLinks').innerHTML = uiIcon('check'); $('pcLinks').setAttribute('aria-label', 'Включено · как это работает'); }
     else { $('pcLinks').textContent = 'Включить'; $('pcLinks').removeAttribute('aria-label'); }
-    $('pcLaunch').disabled = pending || busy || !isOn() || !ready();
-    $('pcLaunch').title = isOn() ? '' : 'Сначала включи кнопку на главном экране';
+    $('pcLaunch').disabled = pending || (browser ? $('mhBrowser').disabled : busy || !isOn() || !ready());
+    $('pcLaunch').title = browser || isOn() ? '' : 'Сначала включи кнопку на главном экране';
   }
   function openProgramCard(env, button, act) {
     pc = { env, button, act };
-    inspectShortcut(pc);
+    if (env.shortcut) inspectShortcut(pc);
     msg('pcMsg', '');
     paintProgramCard();
     $('programCard').hidden = false;
@@ -997,10 +967,10 @@
     if (!id || strictBusy.has(id)) return;
     const want = $('pcStrict').checked;
     setStrictBusy(id, true);
-    msg('pcMsg', want ? 'Ставлю правило брандмауэра: Windows спросит права администратора' : 'Убираю правило брандмауэра…');
+    msg('pcMsg', 'Меняю настройки защиты…');
     try {
       await window.connectPrograms.strict(id, want);
-      if (pc?.env.id === id) msg('pcMsg', want ? 'Строгий режим включён' : 'Строгий режим выключен', 'ok');
+      if (pc?.env.id === id) msg('pcMsg', want ? 'Защита активна' : 'Строгая защита отключена', want ? 'ok' : '');
     } catch (e) {
       if (pc?.env.id === id) msg('pcMsg', launchErrorMessage(e), 'err');
     } finally { setStrictBusy(id, false); }
@@ -1022,7 +992,13 @@
       if (pc === card) msg('pcMsg', launchErrorMessage(error), 'err');
     } finally { if (pc === card) inspectShortcut(card); }
   };
-  $('pcLaunch').onclick = () => { if (!pc) return; const { env, button } = pc; closeProgramCard(); openEnv(env, button); };
+  $('pcLaunch').onclick = () => {
+    if (!pc) return;
+    const { env, button } = pc;
+    closeProgramCard();
+    if (env.id === 'browser') button.click();
+    else openEnv(env, button);
+  };
 
   // ---------- Windows: sign-in links from programs → the Antidex browser (links.rs). Windows lets only the person pick
   // the default browser: on registers Antidex and opens that page, off removes it and names the browser to pick back.
@@ -1101,7 +1077,7 @@
   }
   function strictPanel(env, rowSub = null) {
     const panel = document.createElement('div');
-    panel.className = 'mh-strict';
+    panel.className = 'mh-mac-launch';
     const line = document.createElement('p');
     line.className = 'mh-strict-line';
     const actions = document.createElement('div');
@@ -1456,18 +1432,21 @@
     const t = detail.traffic;
     if (!t) return;
     if (t.foreign_proxy) {
-      hint(`${detail.name}: подключена к стороннему локальному прокси. Закрой её и проверь настройки.`, 'err');
+      hint(`${detail.name}: подключена к стороннему локальному прокси. Закрой её и проверь настройки.`, 'err', detail.tool);
       return;
     }
     if (t.direct_count > 0) {
-      hint(`${detail.name}: обнаружен выход мимо прокси (${t.direct_count}). Включи строгий режим.`, 'err');
+      hint(`${detail.name}: обнаружен выход мимо прокси (${t.direct_count}). Проверь настройки защиты.`, 'err', detail.tool);
       return;
     }
+    if (t.via_proxy > 0 && note.trafficTool === detail.tool) hint('');
     if (t.attempts > 0 && !detail.strict) {
-      hint(`${detail.name}: пытается выйти мимо прокси (${t.attempts}). Включи строгий режим.`, 'err');
+      // Pending attempts remain visible in the program status. Avoid claiming success on mixed traffic.
+      if (!t.via_proxy) hint(`${detail.name}: пытается выйти мимо прокси (${t.attempts}). Проверь настройки защиты.`, 'err', detail.tool);
       return;
     }
-    if (t.via_proxy > 0 && detail.tool === last && !confirmedTrafficRuns.has(detail.runId)) {
+    if (!(t.via_proxy > 0)) return;
+    if (detail.tool === last && note.kind !== 'err' && !confirmedTrafficRuns.has(detail.runId)) {
       confirmedTrafficRuns.add(detail.runId);
       hint(detail.tool === 'claude'
         ? 'Claude работает через прокси. «Cowork» держи выключенным: его виртуальная машина ходит в сеть мимо правил Antidex'

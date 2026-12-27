@@ -138,12 +138,78 @@
   };
   let data = null;
   let loading = null;
-  let strictReloadPending = null; // IDs explicitly disabled in the batch awaiting readback
   let loadError = '', restartError = '';
   const runs = new Map();   // tool id -> {traffic, error, busy, started, timer}
-  const strictBusy = new Set(), strictErr = new Map(), strictRequired = new Set();
+  const strictBusy = new Set(), strictErr = new Map();
   const isMacClaude = tool => isMac && tool.id === 'claude-cli';
-  const supportsStrict = tool => !isMacClaude(tool) && !!tool.path && tool.can_strict !== false;
+  const supportsStrict = tool => isWindows && !!tool?.path && tool.can_strict !== false;
+  function isStrictOptedOut(id) {
+    try { return localStorage.getItem('strictOptOut:' + id) === '1'; }
+    catch { return false; }
+  }
+  function protectionLabel(tool) {
+    if (!supportsStrict(tool)) return '';
+    const label = strictBusy.has(tool.id) ? 'Настраиваю защиту…'
+      : tool.strict === 'on' ? 'Защита активна'
+      : isStrictOptedOut(tool.id) ? 'Строгая защита отключена' : 'Защита включится при запуске';
+    return label + (tool.shortcut_managed ? ' · Ярлык через Antidex' : '');
+  }
+
+  // Settings, the setup banner and concurrent launches share one Windows elevation.
+  let helperState = null, helperRead = null, helperInstall = null, helperDeclined = false;
+  const helperReady = () => helperState?.supported && helperState.running && helperState.up_to_date;
+  function paintHelper() {
+    const needed = isWindows && helperState?.supported && !helperReady();
+    $('helperBanner').hidden = !needed;
+    $('helperInstall').hidden = !needed;
+    $('helperEnable').disabled = $('helperInstall').disabled = !!helperInstall;
+    $('helperInstall').textContent = helperState?.installed ? 'Обновить помощник' : 'Установить помощник';
+    const note = helperInstall ? 'Подтверди установку в окне Windows…'
+      : helperReady() ? 'Работает · защита включается без окон UAC'
+      : !helperState ? 'Не удалось проверить службу. Открой настройки ещё раз.'
+      : !helperState.supported ? 'Служба недоступна на этом устройстве.'
+      : helperDeclined ? 'Установка не завершена. Чтобы включить защиту, повтори установку.'
+      : 'Один раз подтверди установку в Windows. Дальше защита будет включаться автоматически.';
+    $('helperStatus').textContent = $('helperBannerNote').textContent = note;
+    $('helperStatus').classList.toggle('ready', !!helperReady());
+  }
+  function refreshHelper() {
+    if (helperInstall) return helperInstall;
+    if (!helperRead) {
+      const read = invoke('helper_status').catch(() => null).then(state => {
+        // A manual installation can finish before an earlier status request.
+        if (helperRead !== read) return;
+        helperState = state;
+        if (helperReady()) helperDeclined = false;
+        helperRead = null;
+        paintHelper();
+      });
+      helperRead = read;
+    }
+    return helperRead;
+  }
+  function installHelper(manual = false) {
+    if (helperInstall) return helperInstall;
+    if (!helperState?.supported || helperReady() || (helperDeclined && !manual)) return;
+    helperRead = null;
+    helperInstall = invoke('helper_install').then(state => {
+      helperState = state;
+      helperDeclined = !helperReady();
+    }).catch(() => { helperDeclined = true; }).finally(() => {
+      helperInstall = null;
+      paintHelper();
+    });
+    paintHelper();
+    return helperInstall;
+  }
+  if (isWindows) {
+    $('helperSettings').hidden = false;
+    $('helperInstall').onclick = $('helperEnable').onclick = () => installHelper(true);
+    document.addEventListener('app:tab-changed', ({ detail }) => {
+      if (detail === 'settings' || detail === 'connect') refreshHelper();
+    });
+    refreshHelper();
+  }
   let filter = 'all';   // all | browser | console | ide | pc
   const BROWSER_EXE = /\\(chrome|msedge|firefox|brave|opera|launcher|browser|vivaldi|yandex|thorium|chromium|librewolf|waterfox|zen|floorp)\.exe$/i;
   const isBrowser = app => BROWSER_EXE.test(app.path || '') && /chrome|edge|firefox|brave|opera|vivaldi|yandex|браузер|browser|thorium|chromium|librewolf|waterfox|zen|floorp/i.test(app.name || '');
@@ -255,7 +321,7 @@
     const t = run?.traffic;
     if (t) {
       const strict = tool.strict === 'on';
-      const hint = !strict && supportsStrict(tool) ? '. Включи строгий режим.' : '';
+      const hint = !strict && supportsStrict(tool) ? '. Проверь защиту в настройках программы.' : '';
       if (t.foreign_proxy) return { cls: 'err', text: 'Программа подключилась к стороннему локальному прокси.' };
       if (t.direct_count) return { cls: 'err', text: `Мимо прокси: ${t.direct_count} ${plural(t.direct_count)} — ${t.direct.join(', ')}` + hint };
       // a connection past the proxy still opening: with strict mode on, the firewall stopped it
@@ -320,28 +386,12 @@
       </div>
       <div class="cn-actions">
         ${tool.extension || tool.xcode ? `<button type="button" class="btn ghost icon-btn" data-app-connect="${id}" title="Подключить Claude" aria-label="Подключить Claude · ${name}">${uiIcon('plug')}</button>` : ''}
-        ${supportsStrict(tool) ? `<label class="cn-strict" title="${strictTitle(tool)}">
-          <span class="pl-switch"><input type="checkbox" role="switch" data-strict="${id}" aria-label="Строгий режим для ${name}"><span></span></span><span class="cn-strict-label">Строгий режим</span>
-        </label>` : ''}
         ${shortcutable(tool) ? `<button type="button" class="btn ghost icon-btn" data-shortcut="${id}" title="Управление ярлыками Windows" aria-label="Ярлыки Windows · ${name}">${uiIcon('external-link')}</button>` : ''}
         ${tool.xcode ? '' : `<button type="button" class="btn ghost icon-btn cn-stop" data-stop="${id}" hidden title="Остановить" aria-label="Остановить · ${name}">${uiIcon('square')}</button>
         <button type="button" class="btn ghost${isMacClaude(tool) ? '' : ' icon-btn'}" data-launch="${id}">${uiIcon('play')}${isMacClaude(tool) ? '<span>Строгий запуск</span>' : ''}</button>`}
       </div>
     </div>`;
   }
-  // What strict mode really covers: the program's own files. DNS lookups are made by Windows itself.
-  function strictTitle(tool) {
-    if (tool.id === 'terminal') {
-      const covers = tool.covers?.length ? tool.covers.join(', ') : 'PowerShell Antidex';
-      return esc(`Строгий режим (киллсвитч) для терминала: ${covers} выходят в сеть только через прокси, даже если запустить их не отсюда. ` +
-        'Встроенные программы Windows (curl.exe и другие из C:\\Windows) так закрыть нельзя: это сломает систему.');
-    }
-    const what = tool.command ? `${tool.name} выходит в сеть только через прокси, в каком бы терминале его ни запустили`
-      : `${tool.name} выходит в сеть только через прокси`;
-    return esc(`Строгий режим (киллсвитч): ${what}. Без Antidex у программы не будет сети. Закрываются файлы самой программы; адреса сайтов Windows узнаёт сама.`);
-  }
-
-
   function missingRow(tool) {
     const id = esc(tool.id), name = esc(tool.name);
     return `<div class="cn-miss" data-missing="${id}">
@@ -350,7 +400,7 @@
     </div>`;
   }
 
-  function renderProgram(row, tool, ready, strictReady) {
+  function renderProgram(row, tool, ready) {
     const run = runs.get(tool.id);
     const strictPending = strictBusy.has(tool.id);
     const busy = !!run?.busy || strictPending || !!tool.connecting;
@@ -386,15 +436,6 @@
       if (restoreFocus) button?.focus({ preventScroll: true });
     }
 
-    const toggle = row.querySelector('[data-strict]');
-    if (toggle) {
-      toggle.checked = tool.strict === 'on';
-      row.classList.toggle('is-strict', toggle.checked);
-      toggle.disabled = !strictReady;
-      toggle.setAttribute('aria-disabled', String(!strictReady || busy));
-      if (strictReady) toggle.removeAttribute('aria-describedby');
-      else toggle.setAttribute('aria-describedby', 'connectExitSub');
-    }
     const shortcutBtn = row.querySelector('[data-shortcut]');
     const shortcutBadge = row.querySelector('[data-shortcut-badge]');
     const managed = !!tool.shortcut_managed;
@@ -413,18 +454,13 @@
       states.push({ cls: 'err', text: tool.connectError.text });
     }
     if (tool.connecting) states.push({ cls: 'wait', text: 'Подключаю Claude…' });
-    if (strictPending) states.push({ cls: 'wait', text: 'Жду разрешения Windows…' });
-    else if (tool.strict === 'unknown' && toggle) {
-      states.push({ cls: 'warn', text: 'Строгий режим не проверен' });
-    } else if (tool.strict === 'stale' && toggle) {
-      states.push({ cls: 'warn', text: 'Строгий режим не действует', title: 'Проверь брандмауэр Windows и включи строгий режим заново.' });
-    }
+    if (strictPending) states.push({ cls: 'wait', text: 'Настраиваю защиту…' });
     const shown = states.filter(Boolean);
     const state = shown.find(s => s.cls === 'err') || shown.find(s => s.cls === 'warn') || shown.at(-1);
     // an ordinary browser goes through the proxy too, but it shows the real computer: accounts belong in the Antidex browser
     const ap = appProxyFor(tool);
     const apLabel = ap ? `Отдельный прокси: ${countryName(ap.country) || ap.country}` : '';
-    const scLabel = managed ? 'Ярлык открывает программу через Antidex' : '';
+    const scLabel = protectionLabel(tool) || (managed ? 'Ярлык через Antidex' : '');
     const titleEl = row.querySelector('.s-title');
     if (titleEl) {
       const apNote = ap ? ` · Прокси: ${countryName(ap.country) || ap.country}` : '';
@@ -447,56 +483,57 @@
     return cards?.find(item => item.id === tool.id && item.path === tool.path)?.strict || 'unknown';
   }
 
-  // Only an explicit disable can waive protection. Persist across reloads so an unknown
-  // firewall read after a cancelled UAC cannot bypass repair.
-  const strictKey = id => 'connectStrictRequired:' + id;
-  function readStrictStored(id) {
-    try { return typeof localStorage !== 'undefined' && localStorage.getItem(strictKey(id)) === 'required'; }
-    catch { return false; }
-  }
-  function writeStrictStored(id, required) {
-    try {
-      if (typeof localStorage === 'undefined') return;
-      if (required) localStorage.setItem(strictKey(id), 'required');
-      else localStorage.removeItem(strictKey(id));
-    } catch { /* ignore storage restrictions */ }
-  }
-  function needsStrict(id) {
-    return strictRequired.has(id) || readStrictStored(id);
-  }
-  function rememberStrict(id, status, disabling = false) {
-    if (status === 'on' || status === 'stale') {
-      strictRequired.add(id);
-      writeStrictStored(id, true);
-    } else if (disabling && status === 'off') {
-      strictRequired.delete(id);
-      writeStrictStored(id, false);
-    }
-  }
-
-  function applyStrictStatus(tool, status, on) {
-    rememberStrict(tool.id, status, !on);
-    tool.strict = status;
-    const now = data?.byId.get(tool.id);
-    if (now && now.path === tool.path) now.strict = status;
-  }
-
-  async function setStrict(tool, on) {
-    if (!hasWorkingProfile() || strictBusy.has(tool.id) || runs.get(tool.id)?.busy || tool.connecting) { render(); return false; }
+  // Only a confirmed, explicit disable can waive automatic protection.
+  async function setStrict(tool, on, cancelled) {
+    // A Cockpit rescan can require repair during the CLI launch that owns the busy flag.
+    // Only the launch guard may do this. Manual overrides wait for the launch to finish.
+    if (!supportsStrict(tool) || strictBusy.has(tool.id) || (!cancelled && runs.get(tool.id)?.busy) || tool.connecting) return false;
     strictBusy.add(tool.id);
     strictErr.delete(tool.id);
     render();
+    document.dispatchEvent(new CustomEvent('connect:protection', { detail: tool.id }));
     try {
-      const status = await invoke('connect_strict', { tool: tool.id, path: tool.path, on }).catch(e => {
-        strictErr.set(tool.id, String(e?.message || e));
-        return readStrict(tool);
-      });
-      if (loading) await loading;
-      applyStrictStatus(tool, status, on);
-      return !strictErr.has(tool.id) && status === (on ? 'on' : 'off');
+      if (on) {
+        try { localStorage.removeItem('strictOptOut:' + tool.id); }
+        catch { if (isStrictOptedOut(tool.id)) throw new Error('Не удалось сохранить настройку защиты.'); }
+      }
+      if (on || tool.strict !== 'off') {
+        await refreshHelper();
+        if (cancelled?.()) return false;
+        if (!helperReady()) await installHelper();
+        if (cancelled?.()) return false;
+        // Don't trigger a second UAC prompt via the native fallback after a refusal.
+        if (!helperReady()) throw new Error('Для настройки защиты установи Antidex Helper в разделе «Защита Windows».');
+        const status = await invoke('connect_strict', { tool: tool.id, path: tool.path, on }).catch(async error => {
+          strictErr.set(tool.id, launchErrorMessage(error));
+          return readStrict(tool);
+        });
+        if (loading) await loading;
+        tool.strict = status;
+        const now = data?.byId.get(tool.id);
+        if (now?.path === tool.path) now.strict = status;
+        if (strictErr.has(tool.id)) return false;
+        if (status !== (on ? 'on' : 'off')) throw new Error('Не удалось подтвердить изменение защиты.');
+      }
+      if (!on) localStorage.setItem('strictOptOut:' + tool.id, '1');
+      return true;
+    } catch (error) {
+      strictErr.set(tool.id, launchErrorMessage(error));
+      return false;
     } finally {
       strictBusy.delete(tool.id);
       render();
+      document.dispatchEvent(new CustomEvent('connect:protection', { detail: tool.id }));
+    }
+  }
+
+  async function protect(tool, cancelled) {
+    if (!supportsStrict(tool) || tool.strict === 'on' || isStrictOptedOut(tool.id)) return;
+    if (!hasWorkingProfile()) await runCheck();
+    if (cancelled()) return;
+    if (!hasWorkingProfile()) throw new Error('Не удалось проверить прокси профиля.');
+    if (!await setStrict(tool, true, cancelled) && !cancelled()) {
+      throw new Error(strictErr.get(tool.id) || 'Не удалось включить защиту.');
     }
   }
 
@@ -525,7 +562,6 @@
     const list = $('connectOtherList');
     list.parentElement.hidden = !want('pc') || (!!query && !others.length && !!(apps.length || consoles.length || missing.length || browsers.length));
     $('connectNothing').hidden = !!(apps.length || consoles.length || browsers.length || missing.length || (want('pc') && (others.length || !query)));
-    renderBulk();
     const shownOthers = filter === 'pc' ? 400 : OTHERS_SHOWN;
     list.innerHTML = others.slice(0, shownOthers).map(programRow).join('') ||
       `<div class="s-row muted">${query ? 'Ничего не найдено' : 'Других программ нет'}</div>`;
@@ -537,11 +573,9 @@
   function render() {
     renderExit();
     if (!data) return;
-    renderBulk();
     const ready = !!current && !gateNeeded();
-    const strictReady = hasWorkingProfile();
     for (const row of $('connectBody').querySelectorAll('[data-tool]')) {
-      renderProgram(row, data.byId.get(row.dataset.tool), ready, strictReady);
+      renderProgram(row, data.byId.get(row.dataset.tool), ready);
     }
   }
 
@@ -624,6 +658,7 @@
   async function connectClaude(tool) {
     if (tool.xcode) {
       showTab('settings');
+      $('settingsAdvanced').open = true;
       $('xcodeHeading').focus({ preventScroll: true });
       $('xcodeCard').scrollIntoView({ block: 'start' });
       return;
@@ -644,14 +679,11 @@
     } finally {
       tool.connecting = false;
       render();
-      if (strictReloadPending) load();
     }
   }
 
   async function load() {
     if (loading || data?.featured.some(tool => tool.connecting)) return loading;
-    const disabling = strictReloadPending;
-    strictReloadPending = null;
     const refresh = $('connectRefresh');
     const retry = $('connectRetry');
     refresh.setAttribute('aria-disabled', 'true');
@@ -664,12 +696,11 @@
     ]).then(([scan, catalogue, xcode]) => {
       if (!catalogue.value && (isMac || !scan.value)) throw catalogue.reason || scan.reason || new Error('Пустой список программ.');
       const focused = document.activeElement;
-      const attr = ['data-launch', 'data-strict', 'data-app-connect'].find(name => focused.hasAttribute(name));
+      const attr = ['data-launch', 'data-app-connect'].find(name => focused.hasAttribute(name));
       const tool = attr && focused.getAttribute(attr);
       data = mergePrograms(scan.value, catalogue.value, xcode.value);
       loadError = scan.status === 'rejected' || catalogue.status === 'rejected' ? 'Удалось найти только часть программ.' : '';
       for (const item of data.byId.values()) {
-        rememberStrict(item.id, item.strict, disabling?.has(item.id));
         if (item.via_antidex && !item.command && !runs.get(item.id)?.started && !runs.get(item.id)?.busy) {
           runs.set(item.id, { started: Date.now(), profile: item.via_antidex, runId: ++runSeq });
           watch(item.id);
@@ -711,29 +742,12 @@
     const prev = runs.get(tool.id);
     if (prev?.busy || prev?.stopping || strictBusy.has(tool.id) || tool.connecting) return { status: 'cancelled' };
     if (tool.id === 'browser' && !tool.path) { showTab('profile'); $('installBtn')?.focus(); return { status: 'cancelled' }; }
-    const known = tool.id !== 'browser' && !tool.id.startsWith('app:') && supportsStrict(tool);
-    const asked = 'connectStrictAsked:' + tool.id;
     // A stop or a new launch may arrive while the profile or firewall is being checked.
     const cancelled = () => current?.id !== profile || gateNeeded() || prev?.stopping || runs.get(tool.id) !== prev
       || data?.byId.get(tool.id)?.path !== tool.path;
-    if (tool.strict !== 'on' && needsStrict(tool.id)) {
-      if (!confirm(`Строгий режим для ${tool.name} устарел (возможно, программа обновилась или изменился брандмауэр Windows).\n\nВосстановить строгий режим перед запуском?`)) {
-        return { status: 'cancelled' };
-      }
-      if (!hasWorkingProfile()) await runCheck();
-      if (cancelled()) return { status: 'cancelled' };
-      if (!await setStrict(tool, true)) return { status: 'failed', error: strictErr.get(tool.id) };
-    }
-    if (known && tool.strict !== 'on' && !restart && !localStorage.getItem(asked)) {
-      if (confirm(`Включить для ${tool.name} строгий режим?
-
-Такие программы часть соединений отправляют мимо прокси, и твой настоящий IP может утечь. ` +
-                  'В строгом режиме Windows не выпустит программу в интернет мимо прокси. Windows один раз спросит права администратора.')) {
-        if (!hasWorkingProfile()) await runCheck();
-        if (cancelled()) return { status: 'cancelled' };
-        if (!await setStrict(tool, true)) return { status: 'failed', error: strictErr.get(tool.id) };
-      }
-      localStorage.setItem(asked, '1');
+    if (supportsStrict(tool) && tool.strict !== 'on' && !isStrictOptedOut(tool.id)) {
+      try { await protect(tool, cancelled); }
+      catch (error) { return { status: 'failed', error: launchErrorMessage(error) }; }
     }
     if (cancelled()) return { status: 'cancelled' };
     if (tool.strict === 'on') strictErr.delete(tool.id);
@@ -833,17 +847,19 @@
       const tool = data?.byId.get(id);
       const strict = tool?.strict === 'on';
       if (t.foreign_proxy && !r.traffic?.foreign_proxy && r.profile === current?.id) {
-        network({ code: 'foreign_proxy_detected', message: 'Программа подключилась к другому локальному прокси. Закрой её и проверь настройки подключения.' });
+        network({ tool: id, code: 'foreign_proxy_detected', message: 'Программа подключилась к другому локальному прокси. Закрой её и проверь настройки подключения.' });
       } else if ((t.direct_count > 0 || (t.attempts > 0 && !strict))
         && !(r.traffic?.direct_count > 0 || (r.traffic?.attempts > 0 && !strict))
         && r.profile === current?.id) {
         network({
-          code: 'direct_bypass_detected',
+          tool: id, code: 'direct_bypass_detected',
           message: t.direct_count > 0
-            ? 'Программа выходит в сеть мимо прокси. Закрой её и включи строгий режим.'
-            : 'Программа пытается выйти в сеть мимо прокси. Включи строгий режим.',
+            ? 'Программа выходит в сеть мимо прокси. Закрой её и проверь защиту в настройках программы.'
+            : 'Программа пытается выйти в сеть мимо прокси. Проверь защиту в настройках программы.',
         });
       }
+      if (networkTool === id && r.profile === current?.id && t.via_proxy > 0 && !t.foreign_proxy
+          && !t.direct_count && (!t.attempts || strict)) network(null);
       r.trafficUnavailable = false;
       r.traffic = t;
       if (typeof CustomEvent === 'function' && typeof document.dispatchEvent === 'function') {
@@ -862,61 +878,6 @@
       run.timer = setTimeout(() => watch(id), 10000);
     });
   }
-
-  // ---------- strict mode for every card shown at once: one Windows prompt for all of them
-  const bulkTargets = () => [...$('connectBody').querySelectorAll('[data-tool]')]
-    .filter(row => !row.closest('[hidden]') || row.closest('#connectBody') === row.closest('[hidden]')).map(row => data.byId.get(row.dataset.tool))
-    .filter(tool => tool && supportsStrict(tool))
-    // ordinary PC programs (a messenger, a game launcher) only when their own filter is chosen: cutting them off the
-    // network by accident would be a nasty surprise
-    .filter(tool => filter === 'pc' || !tool.id.startsWith('app:') || tool.ide || isBrowser(tool));
-  let bulkBusy = false;
-  function renderBulk() {
-    const targets = data ? bulkTargets() : [];
-    const allOn = targets.length && targets.every(tool => tool.strict === 'on');
-    const button = $('connectStrictAll');
-    button.hidden = !targets.length;
-    button.textContent = bulkBusy ? 'Жду разрешения Windows…' : allOn ? 'Снять строгий режим со всех' : 'Строгий режим всем';
-    button.dataset.on = allOn ? '' : '1';
-    button.ariaDisabled = bulkBusy || !hasWorkingProfile() ? 'true' : null;
-    button.title = hasWorkingProfile() ? `Карточек на экране: ${targets.length}. Windows один раз спросит права администратора.` : 'Сначала проверь выход прокси';
-  }
-  $('connectStrictAll').onclick = async () => {
-    if (bulkBusy || !data || !hasWorkingProfile()) return;
-    const on = $('connectStrictAll').dataset.on === '1';
-    const targets = bulkTargets().filter(tool =>
-      (tool.strict === 'on') !== on && !strictBusy.has(tool.id) && !runs.get(tool.id)?.busy && !tool.connecting);
-    if (!targets.length) return;
-    if (on && !confirm(`Включить строгий режим для ${targets.length} программ?\n\nОни будут выходить в интернет только через Antidex, даже если запустить их не отсюда. Windows один раз спросит права администратора.`)) return;
-    bulkBusy = true;
-    targets.forEach(tool => strictBusy.add(tool.id));
-    render();
-    let error = '';
-    try {
-      const items = targets.map(tool => ({ tool: tool.id, path: tool.path }));
-      const result = await invoke('connect_strict_many', { items, on }).catch(e => {
-        error = launchErrorMessage(e);
-        return null;
-      });
-      // A scan already in flight may have read the rules before the Windows prompt.
-      if (loading) await loading;
-      for (const tool of targets) {
-        applyStrictStatus(tool, result?.[tool.id] || 'unknown', on);
-        strictErr.delete(tool.id);
-      }
-      const wanted = on ? 'on' : 'off';
-      if (targets.some(tool => tool.strict !== wanted)) {
-        // An extension install defers scans until the last connecting card finishes.
-        strictReloadPending = new Set(on ? [] : targets.map(tool => tool.id));
-        await load();
-      }
-    } finally {
-      bulkBusy = false;
-      targets.forEach(tool => strictBusy.delete(tool.id));
-      render();
-    }
-    if (error) say(error, 'err');
-  };
 
   async function stopProgram(tool) {
     const run = runs.get(tool.id);
@@ -951,7 +912,7 @@
   });
 
   // The result belongs to one profile and one attempt, including slow OS lookups.
-  let networkRevision = 0, networkProfile = null, networkCode = null;
+  let networkRevision = 0, networkProfile = null, networkCode = null, networkTool = null;
   const panel = $('launchNetwork');
   const stages = { account: 'Аккаунт', relay: 'Локальный порт', gateway: 'Шлюз', exit: 'Выход профиля',
     files: 'Файлы программы', spawn: 'Запуск', running: 'Проверка процесса', traffic: 'Соединения' };
@@ -961,6 +922,7 @@
     const revision = ++networkRevision;
     const profile = networkProfile = current?.id;
     const code = networkCode = error?.code;
+    networkTool = error?.tool;
     const gateway = ['gateway_unavailable', 'gateway_connect_timeout', 'gateway_tls_failed',
       'gateway_ws_failed'].includes(code);
     let context = error ? await invoke('network_context').catch(() => null) : null;
@@ -1013,7 +975,7 @@
     if (error && panel.getClientRects().length) panel.scrollIntoView({ block: 'nearest' });
   }
   document.addEventListener('app:profile-changed', () => {
-    if (networkProfile !== current?.id) { ++networkRevision; networkCode = null; panel.hidden = true; }
+    if (networkProfile !== current?.id) { ++networkRevision; networkCode = networkTool = null; panel.hidden = true; }
   });
   document.addEventListener('app:profile-check', () => {
     const check = profileChecks.get(current?.id);
@@ -1055,7 +1017,24 @@
     reload: () => load() || Promise.resolve(),
     // the program card on the home (claude-go.js): what a program is, and its strict mode
     tool: id => data?.byId.get(id) || null,
-    strict: async (id, on) => { const tool = data?.byId.get(id); if (!tool) return false; const ok = await setStrict(tool, on); return ok ? tool.strict : Promise.reject(new Error(strictErr.get(id) || 'Не удалось поменять строгий режим')); },
+    supportsStrict, isStrictOptedOut, protectionLabel, protectionBusy: id => strictBusy.has(id),
+    strict: async (id, on) => {
+      const tool = data?.byId.get(id);
+      if (!tool || !await setStrict(tool, on)) throw new Error(strictErr.get(id) || 'Не удалось изменить защиту.');
+      return tool.strict;
+    },
+    protect: async (id, profile) => {
+      // Camoufox may have just finished unpacking after the program scan.
+      if (id === 'browser' && !data?.byId.get(id)?.path) {
+        await load();
+        if (!data?.byId.get(id)?.path) throw new Error('Не удалось проверить установку браузера Antidex.');
+      }
+      const tool = data?.byId.get(id);
+      const cancelled = () => current?.id !== profile || gateNeeded() || data?.byId.get(id)?.path !== tool?.path;
+      if (cancelled()) return false;
+      await protect(tool, cancelled);
+      return !cancelled();
+    },
     groups: () => ({ apps: data?.apps || [], consoles: data?.consoles || [] }),
     start: async id => {
       const tool = data?.byId.get(id);
@@ -1111,7 +1090,6 @@
 
   // ---------- events
   $('view-connect').addEventListener('click', e => {
-    if (e.target.matches('input[data-strict][aria-disabled="true"]')) { e.preventDefault(); return; }
     const shortcut = e.target.closest('button[data-shortcut]');
     if (shortcut) { const tool = data?.byId.get(shortcut.dataset.shortcut); if (tool) makeShortcut(tool); return; }
     const get = e.target.closest('button[data-download]');
@@ -1132,12 +1110,6 @@
     const tool = data.byId.get(b.dataset.launch || b.dataset.appConnect);
     if (b.dataset.appConnect) connectClaude(tool);
     else launch(tool);
-  });
-  $('view-connect').addEventListener('change', e => {
-    const box = e.target.closest('input[data-strict]');
-    if (!box) return;
-    const tool = data.byId.get(box.dataset.strict);
-    if (tool) setStrict(tool, box.checked);
   });
   $('connectSearch').addEventListener('input', () => {
     renderList();

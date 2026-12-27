@@ -393,7 +393,7 @@ html:is([data-platform="macos"], [data-wallpaper]) .main:has(#view-claude:not([h
   opacity: 1; transition: padding-top var(--motion), opacity var(--motion), display var(--motion) allow-discrete;
 }
 .view[hidden] { opacity: 0; pointer-events: none; interactivity: inert; }
-:is(#view-connect, #view-profile, #view-shop, #view-settings, #view-plugins) {
+:is(#view-connect, #view-profile, #view-shop, #view-phone, #view-settings, #view-plugins) {
   scrollbar-gutter: stable;
 }
 @starting-style { .view:not([hidden]) { opacity: 0; } }
@@ -584,31 +584,6 @@ html:is([data-platform="macos"], [data-wallpaper]) .main:has(#view-claude:not([h
 #shopGoogleTitle { margin: 0; letter-spacing: normal; }
 #shopGoogleResults, .shop-google-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .shop-google-hub { font-size: var(--type-ui); font-variant-numeric: tabular-nums; user-select: text; }
-.shop-google-row { gap: 5px; padding-top: 10px; border-top: 1px solid var(--shop-line); }
-.shop-google-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; user-select: text; }
-.shop-google-identity .mono { color: var(--sub); font-size: var(--type-sm); }
-.shop-google-badge {
-  max-width: 100%; padding: 3px 8px; border-radius: var(--radius-control);
-  font-size: var(--type-sm); font-weight: 600; line-height: 1.4;
-  color: var(--sub); background: color-mix(in srgb, currentColor 10%, transparent);
-}
-.shop-google-badge:is([data-verdict="ready"], [data-in-cockpit="true"]) { color: var(--ok); }
-.shop-google-badge:is([data-verdict="trial"], [data-verdict="free_tier"]) { color: var(--warn); }
-.shop-google-badge[data-verdict="blocked_age"] { color: var(--danger); }
-.shop-google-discovered-title {
-  margin: 0; padding-top: 10px; border-top: 1px solid var(--shop-line);
-  font-size: var(--type-ui); font-weight: 650;
-}
-.shop-google-discovered { list-style: none; margin: 0; padding: 0; }
-.shop-google-discovered-row {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
-}
-.shop-google-discovered-row + .shop-google-discovered-row {
-  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--shop-line);
-}
-.shop-google-discovered-copy { flex: 1 1 300px; min-width: 0; }
-.shop-google-issues { margin: 0; padding-inline-start: 18px; font-size: var(--type-ui); line-height: 1.5; }
-.shop-google-row .row-actions { margin-top: 4px; }
 .shop-link { border: 0; background: none; color: var(--text); font-size: var(--type-sm); padding: 3px 0; text-decoration: underline; text-underline-offset: 3px; }
 .shop-cockpit:has(.shop-note:empty + [hidden]), .shop-page :is(.settings, .shop-note, .row-actions):empty { display: none; }
 .shop-tabs { justify-self: start; width: min(100%, 400px); gap: 2px; padding: 3px; }
@@ -737,7 +712,6 @@ html:is([data-platform="macos"], [data-wallpaper]) .main:has(#view-claude:not([h
   .shop-account :is(.row-actions, .shop-note) { grid-column: 1 / -1; }
 }
 @container (max-width: 559px) {
-  #shopGoogleCheck { width: 100%; }
   .shop-partners { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shop-page :is(.shop-account, .shop-key, .shop-order:has(.row-actions:not(:empty))) .s-copy { flex-basis: 100%; }
   .shop-page .shop-key .row-actions { flex-basis: 100%; }

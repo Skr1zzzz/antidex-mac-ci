@@ -109,6 +109,7 @@ pub fn bundle_binary_targets(inst: &Path) -> Vec<PathBuf> {
 /// Deterministic fingerprint of an install bundle's Info.plist hash + language_server binaries
 /// (size & nanosecond mtime), used to detect when an upstream Antigravity update invalidates
 /// a staged APFS clone.
+#[cfg(any(target_os = "macos", test))]
 pub fn bundle_fingerprint(inst: &Path) -> String {
     use sha2::{Digest as _, Sha256};
     let mut parts = Vec::new();

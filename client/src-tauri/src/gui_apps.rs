@@ -195,7 +195,7 @@ pub fn running_outside(ps: &str, binary: &Path, tracked: &[u32]) -> Vec<u32> {
 }
 
 /// Whether a macOS GUI app spawns child helper/LSP/backend servers on dynamic ephemeral loopback ports
-/// (e.g. Antigravity's `language_server_macos_arm`, VS Code/Cursor/Windsurf LSPs, OpenCode/T3/Cockpit backends).
+/// (e.g. Antigravity's `language_server_macos_arm`, VS Code/Cursor/Windsurf LSPs, OpenCode/Cockpit backends).
 /// Pure single-process desktop clients (`code-claude`, `code-codex`, `code-chatgpt`, `app-chatgpt`) stay on the
 /// strict single-port `relay_only` Seatbelt profile that permits outbound loopback ONLY to the profile relay port.
 pub fn needs_gui_loopback_ipc(tool: &str) -> bool {
@@ -1013,7 +1013,7 @@ mod tests {
         for strict in ["code-claude", "code-codex", "code-chatgpt", "app-chatgpt"] {
             assert!(!needs_gui_loopback_ipc(strict), "{strict} should stay strict single-port");
         }
-        for ide in ["code-antigravity", "code-cursor", "code-vscode", "code-windsurf", "code-t3code", "code-opencode", "app-cockpit"] {
+        for ide in ["code-antigravity", "code-cursor", "code-vscode", "code-windsurf", "code-opencode", "app-cockpit"] {
             assert!(needs_gui_loopback_ipc(ide), "{ide} needs ephemeral loopback IPC for helper/language servers");
         }
     }

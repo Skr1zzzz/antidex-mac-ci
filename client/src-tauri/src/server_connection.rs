@@ -61,13 +61,6 @@ pub(crate) fn may_retry(request: RequestKind, failure: Failure) -> bool {
     }
 }
 
-/// True only for remote `https://` endpoints (never loopback test servers or local plain HTTP).
-pub(crate) fn is_remote_https(base: &str) -> bool {
-    reqwest::Url::parse(base).ok().is_some_and(|u| {
-        u.scheme() == "https" && u.host_str().is_some_and(|h| !host_ip(h).is_some_and(|ip| ip.is_loopback()))
-    })
-}
-
 pub(crate) fn http_failure(error: &reqwest::Error) -> Failure {
     // Reqwest's connector includes the TLS handshake. An ordinary request timeout may occur after a write.
     if error.is_connect() {
@@ -249,7 +242,6 @@ mod tests {
     fn diagnostics_keep_foreign_loopback_proxies_on_an_owned_port() {
         for host in ["127.0.0.2", "[::1]", "[::ffff:127.0.0.2]"] {
             assert!(!is_loopback_host(host));
-            assert!(!is_remote_https(&format!("https://{host}/")));
         }
         assert!(is_loopback_host("[::ffff:127.0.0.1]"));
         // Isolate the proxy environment from all other tests.

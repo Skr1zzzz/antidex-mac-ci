@@ -14,43 +14,51 @@ const ANTIGRAVITY_STORE: &str = "https://storage.googleapis.com/antigravity-publ
 pub const GOOGLE: &str = "Google LLC";
 /// Claude Desktop: Anthropic's own redirect to the current MSIX (admin-14, VM 10.12: 307 to downloads.claude.ai,
 /// Authenticode «Anthropic, PBC»). Installing a package with a service needs one administrator prompt.
+#[cfg(windows)]
 pub const CLAUDE_MSIX_X64: &str = "https://claude.ai/api/desktop/win32/x64/msix/latest/redirect";
+#[cfg(windows)]
 pub const CLAUDE_MSIX_ARM64: &str = "https://claude.ai/api/desktop/win32/arm64/msix/latest/redirect";
+#[cfg(target_os = "macos")]
 pub const CLAUDE_MAC_RELEASES: &str = "https://downloads.claude.ai/releases/darwin/universal/RELEASES.json";
+#[cfg(target_os = "macos")]
 pub const CLAUDE_MAC_ALLOW: &str = "https://downloads.claude.ai/releases/darwin/universal/";
 pub const ANTHROPIC: &str = "Anthropic, PBC";
 /// Hermes Agent (`NousResearch/hermes-agent` v1.0.3, immutable commit `0d1146454c1f98757ec420f14ab480c29dc8367e`):
 /// official non-interactive bootstrapper scripts pinned by SHA-256 and run strictly through Antidex's profile relay.
+#[cfg(any(target_os = "macos", test))]
 pub const HERMES_INSTALL_SH: &str =
     "https://raw.githubusercontent.com/NousResearch/hermes-agent/0d1146454c1f98757ec420f14ab480c29dc8367e/scripts/install.sh";
+#[cfg(any(target_os = "macos", test))]
 pub const HERMES_INSTALL_SH_SHA256: &str =
     "834210f073bf44b46d7831cb909287a5582de9dcad322c76e8fd7a70339faa39";
+#[cfg(any(windows, test))]
 pub const HERMES_INSTALL_PS1: &str =
     "https://raw.githubusercontent.com/NousResearch/hermes-agent/0d1146454c1f98757ec420f14ab480c29dc8367e/scripts/install.ps1";
+#[cfg(any(windows, test))]
 pub const HERMES_INSTALL_PS1_SHA256: &str =
     "22b86db2382109b13bfd2de63e5c7c36c8e87a94dde6444f623ebd6570556ecc";
 /// A program Antidex can install from its vendor's own signed installer (the catalogue of «Программы»): every byte
 /// through the relay, the signature's organisation exactly `publisher`, then the installer's silent mode. `exe` is
 /// where it lands, relative to %LOCALAPPDATA% (a per-user install, no administrator prompt).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub struct Vendor {
     pub id: &'static str,
     pub name: &'static str,
     pub url: &'static str,
     /// how the installer's own link is found behind `url`
     pub source: Source,
-    /// the Authenticode organisation, or "" when only the release's SHA-256 vouches for it (`Source::Github`)
+    /// The Authenticode organisation that signed the installer.
     pub publisher: &'static str,
     pub args: &'static [&'static str],
     pub exe: &'static str,
 }
 
-/// Where the installer itself is: `url` (redirects followed), a link inside the JSON `url` answers (JSON pointer, and
-/// it must start with `allow`), or a GitHub release asset `<prefix>…<suffix>` with its SHA-256.
+/// A direct link or a JSON pointer to a link under the vendor prefix.
 #[derive(Clone, Copy)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub enum Source {
     Direct,
     Json { pointer: &'static str, allow: &'static str },
-    Github { repo: &'static str, prefix: &'static str, suffix: &'static str },
 }
 
 /// The installer link from a vendor's JSON answer: the pointed field, https, under the vendor's own download prefix.
@@ -83,6 +91,7 @@ pub fn github_asset(json: &str, repo: &str, prefix: &str, suffix: &str) -> Resul
 }
 
 /// The catalogue: grows as each installer's facts are checked in the lab VM (url, signer, silent switches, path).
+#[cfg(any(not(target_os = "macos"), test))]
 pub const VENDORS: &[Vendor] = &[
     // VS Code's user setup (Inno Setup): no restart, and it does not open itself when done
     Vendor { id: "vscode", name: "VS Code", url: "https://update.code.visualstudio.com/latest/win32-x64-user/stable",
@@ -101,11 +110,9 @@ pub const VENDORS: &[Vendor] = &[
     Vendor { id: "zed", name: "Zed", url: "https://cloud.zed.dev/releases/stable/latest/download?asset=zed&arch=x86_64&os=windows",
              source: Source::Direct, publisher: "Zed Industries Inc",
              args: &["/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES"], exe: r"Programs\Zed\Zed.exe" },
-    Vendor { id: "t3code", name: "T3 Code", url: "https://api.github.com/repos/pingdotgg/t3code/releases/latest",
-             source: Source::Github { repo: "pingdotgg/t3code", prefix: "T3-Code-", suffix: "-x64.exe" }, publisher: "T3 Tools Inc",
-             args: &["/S"], exe: r"Programs\t3code\T3 Code (Beta).exe" },
 ];
 
+#[cfg(any(not(target_os = "macos"), test))]
 pub fn vendor(id: &str) -> Option<&'static Vendor> {
     VENDORS.iter().find(|v| v.id == id)
 }
@@ -113,6 +120,7 @@ pub fn vendor(id: &str) -> Option<&'static Vendor> {
 /// Console agents Antidex installs into its own tools folder (`%LOCALAPPDATA%\Antidex-tools`): a GitHub release zip
 /// (the exe inside, checked by the release's SHA-256), or an npm package on Antidex's own Node (npm checks each
 /// package's integrity itself). The ids are the catalogue's console agent ids.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub struct Tool {
     pub id: &'static str,
     pub name: &'static str,
@@ -120,17 +128,16 @@ pub struct Tool {
 }
 
 #[derive(Clone, Copy)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub enum ToolKind {
-    /// `whole`: the program needs the files around it (T3's CLI is a Node program that loads its node_modules from
-    /// beside it), so the package is unpacked whole instead of the exe alone
-    Github { repo: &'static str, prefix: &'static str, suffix: &'static str, exe: &'static str, whole: bool },
+    Github { repo: &'static str, prefix: &'static str, suffix: &'static str, exe: &'static str },
     Npm { package: &'static str, bin: &'static str },
 }
 
 pub const TOOLS: &[Tool] = &[
-    Tool { id: "opencode-cli", name: "OpenCode CLI", kind: ToolKind::Github { repo: "anomalyco/opencode", prefix: "opencode-windows-x64.zip", suffix: ".zip", exe: "opencode.exe", whole: false } },
+    Tool { id: "opencode-cli", name: "OpenCode CLI", kind: ToolKind::Github { repo: "anomalyco/opencode", prefix: "opencode-windows-x64.zip", suffix: ".zip", exe: "opencode.exe" } },
     Tool { id: "openclaw", name: "OpenClaw", kind: ToolKind::Npm { package: "openclaw", bin: "openclaw" } },
-    Tool { id: "crush", name: "Crush", kind: ToolKind::Github { repo: "charmbracelet/crush", prefix: "crush_", suffix: "_Windows_x86_64.zip", exe: "crush.exe", whole: false } },
+    Tool { id: "crush", name: "Crush", kind: ToolKind::Github { repo: "charmbracelet/crush", prefix: "crush_", suffix: "_Windows_x86_64.zip", exe: "crush.exe" } },
     Tool { id: "gemini", name: "Gemini CLI", kind: ToolKind::Npm { package: "@google/gemini-cli", bin: "gemini" } },
     Tool { id: "qwen", name: "Qwen Code", kind: ToolKind::Npm { package: "@qwen-code/qwen-code", bin: "qwen" } },
     Tool { id: "copilot", name: "GitHub Copilot CLI", kind: ToolKind::Npm { package: "@github/copilot", bin: "copilot" } },
@@ -146,12 +153,14 @@ pub enum MacArchive {
 }
 
 #[derive(Clone, Copy)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub enum MacSource {
     Direct { arm64: &'static str, x64: &'static str },
     Json { arm64: &'static str, x64: &'static str, pointer: &'static str, allow: &'static str },
     Github { repo: &'static str, prefix: &'static str, arm64_suffix: &'static str, x64_suffix: &'static str },
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub struct MacVendor {
     pub id: &'static str,
     pub name: &'static str,
@@ -207,26 +216,22 @@ pub const MAC_VENDORS: &[MacVendor] = &[
         },
         archive: MacArchive::Dmg, publishers: &["Zed Industries Inc", "Zed Industries, Inc."],
     },
-    MacVendor {
-        id: "t3code", name: "T3 Code", installed_ids: &["code-t3code"],
-        source: MacSource::Github {
-            repo: "pingdotgg/t3code", prefix: "T3-Code-", arm64_suffix: "-arm64.dmg", x64_suffix: "-x64.dmg",
-        },
-        archive: MacArchive::Dmg, publishers: &["T3 Tools Inc"],
-    },
 ];
 
+#[cfg(any(target_os = "macos", test))]
 pub fn mac_vendor(id: &str) -> Option<&'static MacVendor> {
     MAC_VENDORS.iter().find(|v| v.id == id)
 }
 
 #[derive(Clone, Copy)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub enum MacToolKind {
     GithubZip { repo: &'static str, arm64_prefix: &'static str, x64_prefix: &'static str, suffix: &'static str, bin: &'static str },
     GithubTarGz { repo: &'static str, prefix: &'static str, arm64_suffix: &'static str, x64_suffix: &'static str, bin: &'static str },
     Npm { package: &'static str, bin: &'static str },
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub struct MacTool {
     pub id: &'static str,
     pub name: &'static str,
@@ -259,18 +264,22 @@ pub const MAC_TOOLS: &[MacTool] = &[
     MacTool { id: "amp", name: "Amp", agent_id: "agent-amp", kind: MacToolKind::Npm { package: "@sourcegraph/amp", bin: "amp" } },
 ];
 
+#[cfg(any(target_os = "macos", test))]
 pub fn mac_tool(id: &str) -> Option<&'static MacTool> {
     MAC_TOOLS.iter().find(|t| t.id == id)
 }
 
+#[cfg(target_os = "macos")]
 pub fn mac_tools_dir(home: &std::path::Path) -> std::path::PathBuf {
     home.join(".antidex").join("tools")
 }
 
+#[cfg(target_os = "macos")]
 pub fn mac_node_dir(home: &std::path::Path) -> std::path::PathBuf {
     mac_tools_dir(home).join("node")
 }
 
+#[cfg(target_os = "macos")]
 pub fn mac_tool_path(home: &std::path::Path, t: &MacTool) -> std::path::PathBuf {
     match t.kind {
         MacToolKind::GithubZip { bin, .. } | MacToolKind::GithubTarGz { bin, .. } => mac_tools_dir(home).join("bin").join(bin),
@@ -279,6 +288,7 @@ pub fn mac_tool_path(home: &std::path::Path, t: &MacTool) -> std::path::PathBuf 
 }
 
 /// Node's current LTS from nodejs.org's index for macOS: (version, tar.gz filename).
+#[cfg(any(target_os = "macos", test))]
 pub fn node_lts_mac(index: &str, arm64: bool) -> Result<(String, String), String> {
     let v: serde_json::Value = serde_json::from_str(index).map_err(|_| "список версий Node не читается")?;
     let file = if arm64 { "osx-arm64-tar" } else { "osx-x64-tar" };
@@ -294,16 +304,8 @@ pub fn node_lts_mac(index: &str, arm64: bool) -> Result<(String, String), String
     Ok((version.clone(), format!("node-{version}-darwin-{arch}.tar.gz")))
 }
 
-/// T3 Code's command line, for the «Телефон» screen (pairing codes, paired devices): not a console agent of the list.
-pub const T3_CLI: Tool = Tool { id: "t3-cli", name: "T3 CLI", kind: ToolKind::Github { repo: "pingdotgg/t3code", prefix: "t3-", suffix: "-win32-x64.zip", exe: "t3.exe", whole: true } };
-
-/// The built-in phone tunnel delivers TLS to Caddy, which holds the certificate on this computer.
-pub const PHONE_TOOLS: [Tool; 1] = [
-    Tool { id: "caddy", name: "Caddy", kind: ToolKind::Github { repo: "caddyserver/caddy", prefix: "caddy_", suffix: "_windows_amd64.zip", exe: "caddy.exe", whole: false } },
-];
-
 pub fn tool(id: &str) -> Option<&'static Tool> {
-    TOOLS.iter().chain(std::iter::once(&T3_CLI)).chain(PHONE_TOOLS.iter()).find(|t| t.id == id)
+    TOOLS.iter().find(|t| t.id == id)
 }
 
 /// Antidex's own tools folder and what lives there: a GitHub tool's exe, the portable Node and its npm shims.
@@ -322,6 +324,7 @@ pub fn tool_path(t: &Tool) -> Option<std::path::PathBuf> {
 }
 
 /// Node's current LTS from nodejs.org's index: (version, the Windows zip's name), only `vN.N.N`.
+#[cfg(any(windows, test))]
 pub fn node_lts(index: &str, arm64: bool) -> Result<(String, String), String> {
     let v: serde_json::Value = serde_json::from_str(index).map_err(|_| "список версий Node не читается")?;
     let file = if arm64 { "win-arm64-zip" } else { "win-x64-zip" };
@@ -343,6 +346,7 @@ const CODEX_DOWNLOADS: &str = "https://github.com/openai/codex/releases/download
 
 /// The Windows Codex CLI archive of the latest release: (tag, download link, SHA-256). Only OpenAI's own release
 /// downloads, only with a SHA-256.
+#[cfg(any(windows, test))]
 pub fn codex_release(json: &str, arm64: bool) -> Result<(String, String, String), String> {
     let v: serde_json::Value = serde_json::from_str(json).map_err(|_| "список выпусков Codex не читается")?;
     let want = if arm64 { "codex-aarch64-pc-windows-msvc.exe.zip" } else { "codex-x86_64-pc-windows-msvc.exe.zip" };
@@ -362,6 +366,7 @@ pub fn codex_release(json: &str, arm64: bool) -> Result<(String, String, String)
 }
 
 /// The macOS Codex CLI archive of the latest release: (tag, download link, SHA-256).
+#[cfg(target_os = "macos")]
 pub fn codex_mac_release(json: &str, arm64: bool) -> Result<(String, String, String), String> {
     let v: serde_json::Value = serde_json::from_str(json).map_err(|_| "список выпусков Codex не читается")?;
     let want = if arm64 { "codex-aarch64-apple-darwin.tar.gz" } else { "codex-x86_64-apple-darwin.tar.gz" };
@@ -381,9 +386,13 @@ pub fn codex_mac_release(json: &str, arm64: bool) -> Result<(String, String, Str
 }
 
 /// Antigravity CLI (`agy`): the manifest its official installer reads (version, url, sha512 of the binary).
+#[cfg(windows)]
 pub const AGY_MANIFEST_X64: &str = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/windows_amd64.json";
+#[cfg(windows)]
 pub const AGY_MANIFEST_ARM64: &str = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/windows_arm64.json";
+#[cfg(target_os = "macos")]
 pub const AGY_MANIFEST_MAC_ARM64: &str = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/darwin_arm64.json";
+#[cfg(target_os = "macos")]
 pub const AGY_MANIFEST_MAC_X64: &str = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/darwin_amd64.json";
 
 pub const AGY_ALLOWED_HOSTS: &[&str] = &[
@@ -453,6 +462,7 @@ impl Progress {
 }
 
 /// The macOS installer DMG link on Antigravity's page: only Google's own storage path, for this CPU.
+#[cfg(any(target_os = "macos", test))]
 pub fn antigravity_mac_installer(html: &str, arm64: bool) -> Option<String> {
     let file = if arm64 { "/darwin-arm/Antigravity.dmg" } else { "/darwin-x64/Antigravity.dmg" };
     html.match_indices(ANTIGRAVITY_STORE).filter_map(|(at, _)| {
@@ -466,6 +476,7 @@ pub fn antigravity_mac_installer(html: &str, arm64: bool) -> Option<String> {
 
 /// The Windows installer link on Antigravity's page: only Google's own storage path, a version made of digits, dots
 /// and dashes, and the installer file for this CPU.
+#[cfg(any(windows, test))]
 pub fn antigravity_installer(html: &str, arm64: bool) -> Option<String> {
     let file = if arm64 { "/windows-arm/Antigravity-arm64.exe" } else { "/windows-x64/Antigravity-x64.exe" };
     html.match_indices(ANTIGRAVITY_STORE).filter_map(|(at, _)| {
@@ -479,6 +490,7 @@ pub fn antigravity_installer(html: &str, arm64: bool) -> Option<String> {
 
 /// What `Get-AuthenticodeSignature` reported, as the check reads it.
 #[derive(Debug, serde::Deserialize, PartialEq)]
+#[cfg(any(windows, test))]
 pub struct Signature {
     #[serde(rename = "Status")]
     pub status: String,
@@ -487,6 +499,7 @@ pub struct Signature {
 }
 
 /// The signature must be valid and its certificate's organisation must be `publisher` exactly.
+#[cfg(any(windows, test))]
 pub fn signed_by(sig: &Signature, publisher: &str) -> Result<(), String> {
     if sig.status != "Valid" {
         return Err(format!("подпись файла недействительна ({})", sig.status));
@@ -500,6 +513,7 @@ pub fn signed_by(sig: &Signature, publisher: &str) -> Result<(), String> {
 
 /// One attribute of an X.500 name as Windows writes it: `CN="Anthropic, PBC", O="Anthropic, PBC", C=US`. A value
 /// with a comma comes in quotes (a doubled quote inside is a quote).
+#[cfg(any(windows, test))]
 pub fn dn_value(dn: &str, key: &str) -> Option<String> {
     let mut rest = dn.trim();
     while !rest.is_empty() {
@@ -532,6 +546,7 @@ pub fn dn_value(dn: &str, key: &str) -> Option<String> {
 
 /// The elevated PowerShell that installs an MSIX for the person (Add-AppxPackage in their own elevated session) and
 /// writes the reason of a failure to `log` (exit code 2): the elevated window has no output the caller can read.
+#[cfg(any(windows, test))]
 pub fn msix_install_script(msix: &str, log: &str) -> String {
     let quote = |s: &str| format!("'{}'", s.replace('\'', "''"));
     format!("$ErrorActionPreference='Stop'; try {{ Add-AppxPackage -Path {} -ForceApplicationShutdown; exit 0 }} \
@@ -539,6 +554,7 @@ pub fn msix_install_script(msix: &str, log: &str) -> String {
 }
 
 /// The PowerShell that reads a file's signature (the path in base64), as JSON.
+#[cfg(any(windows, test))]
 pub fn signature_script(path: &str) -> String {
     use base64::Engine as _;
     let path = base64::engine::general_purpose::STANDARD.encode(path.as_bytes());
@@ -606,8 +622,7 @@ mod tests {
     fn every_vendor_installer_is_https_signed_and_silent() {
         for v in VENDORS {
             assert!(v.url.starts_with("https://"), "{}", v.id);
-            // a vendor installer is signed; only a GitHub release may rely on its SHA-256 alone
-            assert!(!v.publisher.is_empty() || matches!(v.source, Source::Github { .. }), "{}", v.id);
+            assert!(!v.publisher.is_empty(), "{}", v.id);
             assert!(!v.args.is_empty(), "{}", v.id);
             assert!(v.exe.ends_with(".exe") && !v.exe.contains(".."), "{}", v.id);
         }
@@ -619,9 +634,9 @@ mod tests {
         let kiro = r#"{"releases":[{"updateTo":{"url":"https://prod.download.desktop.kiro.dev/releases/stable/win32-x64/signed/1.7.2/kiro.exe"}}]}"#;
         assert!(json_link(kiro, "/releases/0/updateTo/url", "https://prod.download.desktop.kiro.dev/").is_ok());
         let sha = "c".repeat(64);
-        let t3 = format!(r#"{{"tag_name":"v0.1.15","assets":[{{"name":"T3-Code-0.1.15-x64.exe","browser_download_url":"https://github.com/pingdotgg/t3code/releases/download/v0.1.15/T3-Code-0.1.15-x64.exe","digest":"sha256:{sha}"}}]}}"#);
-        assert_eq!(github_asset(&t3, "pingdotgg/t3code", "T3-Code-", "-x64.exe").unwrap().2, sha);
-        assert!(github_asset(&t3, "evil/t3code", "T3-Code-", "-x64.exe").is_err(), "only the author's releases");
+        let release = format!(r#"{{"tag_name":"v0.1.15","assets":[{{"name":"crush_0.1.15_Windows_x86_64.zip","browser_download_url":"https://github.com/charmbracelet/crush/releases/download/v0.1.15/crush_0.1.15_Windows_x86_64.zip","digest":"sha256:{sha}"}}]}}"#);
+        assert_eq!(github_asset(&release, "charmbracelet/crush", "crush_", "_Windows_x86_64.zip").unwrap().2, sha);
+        assert!(github_asset(&release, "evil/crush", "crush_", "_Windows_x86_64.zip").is_err(), "only the author's releases");
     }
 
     #[test]

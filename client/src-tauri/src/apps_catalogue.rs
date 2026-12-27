@@ -71,30 +71,6 @@ pub(crate) fn hermes_path() -> Option<PathBuf> {
     None
 }
 
-/// PATH for a program that runs the console agents itself (T3 Code finds Claude, Codex, Gemini… on PATH): the folders
-/// Antidex installed agents into come first, then the person's own PATH. Codex's CLI has a long file name, so a
-/// `codex.cmd` in Antidex's tools calls it (owner, phone: only Claude was offered).
-pub(crate) fn agents_path() -> Option<std::ffi::OsString> {
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    if let (Some(exe), Some(bin)) = (codex_path().filter(|p| p.is_file()), crate::installs::tools_dir().map(|d| d.join("bin"))) {
-        let shim = format!("@\"{}\" %*\r\n", exe.display());
-        if std::fs::create_dir_all(&bin).is_ok() && std::fs::write(bin.join("codex.cmd"), shim).is_ok() {
-            dirs.push(bin);
-        }
-    }
-    dirs.extend(agy_path().and_then(|p| p.parent().map(Path::to_path_buf)).filter(|d| d.is_dir()));
-    dirs.extend(hermes_path().and_then(|p| p.parent().map(Path::to_path_buf)).filter(|d| d.is_dir()));
-    dirs.extend(crate::installs::node_dir().filter(|d| d.join("node.exe").is_file()));
-    for tool in crate::installs::TOOLS {
-        if matches!(tool.kind, crate::installs::ToolKind::Github { .. }) {
-            dirs.extend(crate::installs::tool_path(tool).filter(|p| p.is_file()).and_then(|p| p.parent().map(Path::to_path_buf)));
-        }
-    }
-    let own = std::env::var_os("PATH").unwrap_or_default();
-    dirs.extend(std::env::split_paths(&own));
-    std::env::join_paths(dirs).ok()
-}
-
 impl Cli {
     fn name(&self) -> &'static str {
         match self.id {

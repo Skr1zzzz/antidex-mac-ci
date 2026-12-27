@@ -147,7 +147,8 @@ impl Run {
 /// Where the guest reaches the relay: the host's address on the guest's network and the profile relay's port there.
 /// (macOS will hand the guest a fixed host address; on Windows the boot script fills in the gateway: `rules_template`.)
 #[cfg_attr(not(test), allow(dead_code))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Relay {
     pub host: Ipv4Addr,
     pub port: u16,
@@ -378,6 +379,7 @@ true
 
 /// Whether the cage's user listens on a TCP port (a sign-in callback, `freehand login` for one): what WSL's relay on
 /// the host's localhost leads to.
+#[cfg(windows)]
 pub fn listens_script(port: u16) -> String {
     format!("ss -Htlne 'sport = :{port}' 2>/dev/null | grep -q 'uid:{CAGE_UID}' && echo listens=yes || echo listens=no\n")
 }
@@ -415,8 +417,11 @@ pub const INSTALL_CLAUDE: &str = "curl -fsSL https://claude.ai/install.sh | bash
 /// Freehand (the owner: «чисто для теста»), an agent with no sandbox of its own, so only inside the cage. As the
 /// cage's user in a login shell (the proxy variables), through the relay: uv from its GitHub release, checked against
 /// the release's own .sha256, then Freehand pinned with uv's own Python (admin-14, lab VM: about 6 minutes, 150 MB).
+#[cfg(windows)]
 pub const FREEHAND: &str = "freehand-ai==0.1.5";
+#[cfg(windows)]
 pub const FREEHAND_BIN: &str = "/home/claude/.local/bin/freehand";
+#[cfg(windows)]
 pub fn install_freehand_script() -> String {
     format!(r#"set -eu
 bin="$HOME/.local/bin"
@@ -442,6 +447,7 @@ UV_NO_MODIFY_PATH=1 "$bin/uv" tool install --python 3.12 '{FREEHAND}' >/dev/null
 // ---------- where Debian comes from (Windows), and the host's firewall rule for the cage's relay
 
 /// Microsoft's list of WSL distributions: the tar-based ones carry a URL and a SHA-256 each.
+#[cfg(windows)]
 pub const MANIFEST: &str = "https://raw.githubusercontent.com/microsoft/WSL/master/distributions/DistributionInfo.json";
 
 /// Debian's default entry for this CPU from the manifest: its https URL and SHA-256 (lowercase, without `0x`).

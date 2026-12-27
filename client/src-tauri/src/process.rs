@@ -51,7 +51,7 @@ pub(crate) fn output_within(cmd: &mut Command, limit: std::time::Duration) -> io
     Ok(std::process::Output { status: status?, stdout, stderr })
 }
 
-/// A long-running helper (the phone link's Caddy) tied to Antidex: its whole process tree ends when the
+/// A long-running helper tied to Antidex: its whole process tree ends when the
 /// returned handle is dropped, and on Windows also when Antidex itself ends, however it ends (a kill-on-close job).
 pub(crate) struct Tied(#[allow(dead_code)] Tree);
 

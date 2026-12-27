@@ -53,9 +53,6 @@ pub const KNOWN: &[Known] = &[
             hint: "С расширениями Claude Code, Codex, Copilot", package: None },
     Known { id: "windsurf", name: "Windsurf", exe: "devin.exe", paths: &[r"LOCALAPPDATA\Programs\Devin\Devin.exe", r"LOCALAPPDATA\Programs\Windsurf\Windsurf.exe"],
             hint: "Редактор с ИИ (теперь Devin)", package: None },
-    // T3 Code: one window for every coding agent (desktop, web and phone); started with its telemetry off
-    Known { id: "t3code", name: "T3 Code", exe: "t3 code (beta).exe", paths: &[r"LOCALAPPDATA\Programs\t3code\T3 Code (Beta).exe"],
-            hint: "Все агенты в одном окне, с телефона тоже", package: None },
     Known { id: "trae", name: "Trae", exe: "trae.exe", paths: &[r"LOCALAPPDATA\Programs\Trae\Trae.exe"], hint: "Редактор с ИИ", package: None },
     Known { id: "kiro", name: "Kiro", exe: "kiro.exe", paths: &[r"LOCALAPPDATA\Programs\Kiro\Kiro.exe"], hint: "Редактор с ИИ от AWS", package: None },
     Known { id: "antigravity", name: "Antigravity", exe: "antigravity.exe", paths: &[r"LOCALAPPDATA\Programs\Antigravity\Antigravity.exe"], hint: "Редактор с ИИ от Google", package: None },
@@ -210,6 +207,7 @@ fn windows_apps_path(path: &Path) -> bool {
 }
 
 /// The exe in a registry path value: `"C:\x\app.exe",0`, `C:\x\app.exe,1`, `%LOCALAPPDATA%\x\app.exe`.
+#[cfg(any(windows, test))]
 pub fn icon_exe(value: &str) -> Option<PathBuf> {
     let v = value.trim();
     let v = match v.strip_prefix('"') {
@@ -223,6 +221,7 @@ pub fn icon_exe(value: &str) -> Option<PathBuf> {
 }
 
 /// `%NAME%` replaced by the environment variable (left as it is when the variable is not set).
+#[cfg(any(windows, test))]
 fn expand_env(s: &str) -> String {
     let (mut out, mut rest) = (String::new(), s);
     while let Some(i) = rest.find('%') {
@@ -253,6 +252,7 @@ fn package_version(full: &str, pkg: &Package) -> Option<Vec<u32>> {
 }
 
 /// The folder of the newest registered version of `pkg` (full name, folder) whose program is in place.
+#[cfg(any(windows, test))]
 pub fn pick_package(found: &[(String, PathBuf)], pkg: &Package) -> Option<PathBuf> {
     found.iter()
         .filter_map(|(full, root)| package_version(full, pkg).map(|v| (v, root)))
@@ -365,7 +365,7 @@ fn sys_alias_matches(alias: &Path, pkg: &Package, exe: &Path) -> bool {
     ok != 0 && alias_matches(&data[..size as usize], pkg, exe)
 }
 
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 fn alias_matches(data: &[u8], pkg: &Package, exe: &Path) -> bool {
     // IO_REPARSE_TAG_APPEXECLINK, header and version, then NUL-terminated UTF-16 strings:
     // package family, application id, executable. An alias can be reassigned to another package.
@@ -549,7 +549,7 @@ pub fn terminal_exes_checked(tools: &ConsoleTools, allowed: impl Fn(&Path) -> bo
     (out, complete.get())
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(all(windows, test))]
 pub fn terminal_exes(tools: &ConsoleTools, allowed: impl Fn(&Path) -> bool) -> Vec<(&'static str, PathBuf)> {
     terminal_exes_checked(tools, allowed).0
 }
@@ -616,6 +616,7 @@ pub fn classify(conns: &[(std::net::SocketAddr, u32, bool)], pids: &std::collect
     classify_with_proxy(conns, pids, Some(relay), None)
 }
 
+#[cfg(any(windows, test))]
 pub fn classify_with_proxy(conns: &[(std::net::SocketAddr, u32, bool)], pids: &std::collections::HashSet<u32>,
     relay: Option<u16>, foreign: Option<std::net::SocketAddr>) -> Traffic {
     let relay = relay.map(|port| std::net::SocketAddr::from(([127, 0, 0, 1], port)));
@@ -658,6 +659,7 @@ pub fn classify_with_proxy(conns: &[(std::net::SocketAddr, u32, bool)], pids: &s
 /// Every strict rule starts with this; one rule per executable.
 pub const RULE_PREFIX: &str = "Antidex strict ";
 /// Everything except loopback: 127.0.0.0/8, ::1 and IPv4-mapped 127.x stay allowed (the relay lives there).
+#[cfg(any(windows, test))]
 pub const REMOTE_NOT_LOOPBACK: &str = "0.0.0.0-126.255.255.255,128.0.0.0-255.255.255.255,::,\
 ::2-::ffff:7eff:ffff,::ffff:8000:0-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff";
 
@@ -704,7 +706,7 @@ pub fn legacy_name_of(scoped_name: &str) -> Option<String> {
     }
 }
 
-fn current_user_profile() -> Option<PathBuf> {
+pub(crate) fn current_user_profile() -> Option<PathBuf> {
     std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
@@ -947,6 +949,7 @@ pub struct Firewall {
 
 /// Snapshot of a running process bound to a restart confirmation (#370).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg(any(windows, test))]
 pub struct ProcessIdentity {
     pub pid: u32,
     pub exe: String,
@@ -957,6 +960,7 @@ pub struct ProcessIdentity {
 /// time bounds which children an already-closed launcher could have started.
 #[derive(Clone, Default)]
 pub struct LaunchStamp {
+    #[cfg(windows)]
     pub created: u64,
     #[cfg(windows)]
     handle: Option<std::sync::Arc<std::os::windows::io::OwnedHandle>>,
@@ -964,6 +968,7 @@ pub struct LaunchStamp {
 
 /// Verify that every currently matching process belongs to the user-confirmed set (#370).
 /// Any new instance or recycled PID fails closed without killing unconfirmed processes.
+#[cfg(any(windows, test))]
 pub fn check_restart_targets(current: &[ProcessIdentity], allowed: &[ProcessIdentity]) -> Result<Vec<ProcessIdentity>, String> {
     if current.iter().any(|proc| !allowed.contains(proc)) {
         return Err("Появился новый экземпляр программы, закрытие которого ты не подтверждал. Перезапуск остановлен — закрой программу вручную и запусти снова.".into());
@@ -1052,10 +1057,12 @@ pub fn current_status(firewall: Option<&Firewall>, name: &str, exes: Option<&[Pa
 
 /// The data for one elevated run of `strict-change.ps1`: every rule set to replace, each with its own generation (an
 /// empty exe list removes the set). Rule names must be ours, each set once, and every path an absolute exe.
+#[cfg(any(windows, test))]
 pub fn change_data(changes: &[(String, Vec<PathBuf>)], generation: impl FnMut() -> String) -> Result<serde_json::Value, String> {
     change_data_for_user(changes, current_user_profile().as_deref(), generation)
 }
 
+#[cfg(any(windows, test))]
 fn change_data_for_user(
     changes: &[(String, Vec<PathBuf>)],
     user_profile: Option<&Path>,
@@ -1104,6 +1111,7 @@ fn change_data_for_user(
 /// The PowerShell lines that load the change data into `$data`: inline as base64, or, when it is too long for one
 /// command line, from `file`, checked against its SHA-256 (part of the elevated command itself) so nothing can swap
 /// the file before the elevated helper reads it. The bytes that are checked are the bytes that are used.
+#[cfg(windows)]
 pub fn data_loader(data: &[u8], file: Option<&str>) -> String {
     use base64::{engine::general_purpose::STANDARD, Engine};
     let Some(file) = file else {
@@ -1184,6 +1192,36 @@ pub mod sys {
         let exe = super::exe_key(&image_path(&handle)?);
         let created = creation_time(&handle)?;
         Some(super::ProcessIdentity { pid, exe, created })
+    }
+
+    /// Only query a second Cockpit instance when attributing a foreign-proxy
+    /// connection. An unreadable command line never exempts a GUI process.
+    pub fn cockpit_worker(id: &super::ProcessIdentity) -> bool {
+        use windows_sys::Win32::Foundation::{HANDLE, UNICODE_STRING};
+        #[link(name = "ntdll")]
+        extern "system" {
+            fn NtQueryInformationProcess(process: HANDLE, class: u32, buffer: *mut std::ffi::c_void,
+                length: u32, returned: *mut u32) -> i32;
+        }
+        let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, id.pid) };
+        if handle.is_null() { return false; }
+        let handle = unsafe { OwnedHandle::from_raw_handle(handle) };
+        if creation_time(&handle) != Some(id.created) { return false; }
+        // ProcessCommandLineInformation returns a UNICODE_STRING and its UTF-16
+        // contents in the caller's buffer. Never dereference a foreign pointer.
+        let mut bytes = vec![0usize; 65568 / std::mem::size_of::<usize>()];
+        let mut used = 0;
+        let status = unsafe { NtQueryInformationProcess(handle.as_raw_handle(), 60, bytes.as_mut_ptr().cast(),
+            std::mem::size_of_val(bytes.as_slice()) as u32, &mut used) };
+        if status < 0 || (used as usize) < std::mem::size_of::<UNICODE_STRING>() { return false; }
+        let text = unsafe { &*bytes.as_ptr().cast::<UNICODE_STRING>() };
+        let start = (text.Buffer as usize).wrapping_sub(bytes.as_ptr() as usize);
+        let len = text.Length as usize;
+        if start % 2 != 0 || len % 2 != 0 || start.saturating_add(len) > (used as usize).min(std::mem::size_of_val(bytes.as_slice())) {
+            return false;
+        }
+        let words = unsafe { std::slice::from_raw_parts(bytes.as_ptr().cast::<u16>().add(start / 2), len / 2) };
+        String::from_utf16_lossy(words).split_whitespace().any(|arg| arg.trim_matches('"') == "--antigravity-background-worker")
     }
 
     pub fn matching_identities(verified: &[String]) -> Result<Vec<super::ProcessIdentity>, String> {
@@ -1283,45 +1321,40 @@ pub mod sys {
         out.status.success().then(|| serde_json::from_slice(&out.stdout).ok()).flatten()
     }
 
-    /// Send only encoded rule data and the bundled command to the system PowerShell, with one UAC prompt for every
-    /// rule set in `changes` (name, exes; no exes removes the set). Returns the helper's exit code (0: every set was
-    /// replaced; 1: change failed; 2: rollback incomplete or unverified; 3: data integrity check failed).
-    pub fn run_elevated(changes: &[(String, Vec<PathBuf>)]) -> Result<u32, String> {
-        const LIMIT: usize = 30_000; // one command line holds 32767 characters with the program's path
-        let change = super::change_data(changes, || uuid::Uuid::new_v4().simple().to_string())?;
-        let data = serde_json::to_vec(&change).map_err(|error| error.to_string())?;
-        let command_for = |loader: String| format!("-WindowStyle Hidden -NoProfile -NonInteractive -EncodedCommand {}",
-            encoded_command(&format!("{loader}{}", include_str!("../windows/strict-change.ps1"))));
-        let mut params = command_for(super::data_loader(&data, None));
-        // many programs at once: the data goes through a file the helper checks by its hash
-        struct Remove(PathBuf);
-        impl Drop for Remove {
-            fn drop(&mut self) {
-                let _ = std::fs::remove_file(&self.0);
-            }
-        }
-        let mut _file = None;
-        if params.len() > LIMIT {
-            let path = std::env::temp_dir().join(format!("antidex-strict-{}.json", uuid::Uuid::new_v4().simple()));
-            let name = path.to_str().ok_or("Слишком длинные пути для настройки брандмауэра")?.to_owned();
-            std::fs::write(&path, &data).map_err(|error| format!("Не удалось подготовить настройку брандмауэра: {error}"))?;
-            _file = Some(Remove(path));
-            params = command_for(super::data_loader(&data, Some(&name)));
-        }
-        if params.len() > LIMIT {
-            return Err("Слишком длинные пути для настройки брандмауэра".into());
-        }
-        shell_runas(&params)
+    /// One policy script for service and UAC. Keep the staging file alive until
+    /// PowerShell has checked its SHA-256 and consumed those exact bytes.
+    pub(crate) fn strict_command(change: &serde_json::Value) -> Result<(String, Option<tempfile::NamedTempFile>), String> {
+        use std::io::Write;
+        const LIMIT: usize = 30_000;
+        let data = serde_json::to_vec(change).map_err(crate::e)?;
+        let encode = |file| encoded_command(&(super::data_loader(&data, file) + include_str!("../windows/strict-change.ps1")));
+        let inline = encode(None);
+        if inline.len() <= LIMIT { return Ok((inline, None)); }
+        let mut file = tempfile::NamedTempFile::new().map_err(crate::e)?;
+        file.write_all(&data).map_err(crate::e)?;
+        let name = file.path().to_str().ok_or("Слишком длинные пути для настройки брандмауэра")?;
+        let command = encode(Some(name));
+        if command.len() > LIMIT { return Err("Слишком длинные пути для настройки брандмауэра".into()); }
+        Ok((command, Some(file)))
     }
 
-    /// The system PowerShell with `params`, elevated (one UAC prompt), hidden; waits up to two minutes and returns its
-    /// exit code. Used by the strict-mode rules and the cage's firewall rule.
+    /// An error after submission is final. Only an unavailable helper allows elevation.
+    pub fn run_elevated(changes: &[(String, Vec<PathBuf>)]) -> Result<u32, String> {
+        if let Some(code) = crate::helper::set_strict_rules(changes)? { return Ok(code); }
+        let change = super::change_data(changes, || uuid::Uuid::new_v4().simple().to_string())?;
+        let (encoded, _file) = strict_command(&change)?;
+        shell_runas(&format!("-WindowStyle Hidden -NoProfile -NonInteractive -EncodedCommand {encoded}"))
+    }
+
     pub fn shell_runas(params: &str) -> Result<u32, String> {
+        runas_exe(&system_powershell()?, params)
+    }
+
+    pub(crate) fn runas_exe(system: &std::path::Path, params: &str) -> Result<u32, String> {
         use windows_sys::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
         use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
         use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
         let verb = wide("runas");
-        let system = system_powershell()?;
         let exe = wide(&system.to_string_lossy());
         let directory = wide(&system.parent().unwrap().to_string_lossy());
         let params = wide(params);
@@ -1578,6 +1611,30 @@ pub mod sys {
             .collect()
     }
 
+    /// Keep direct connections and attempts for the whole tree. Attribute only
+    /// the foreign-proxy indicator to the GUI when its own relay is verified.
+    pub fn cockpit_traffic(rows: &[TcpRow], identities: &[super::ProcessIdentity], root: u32,
+        port: u16, proxy: Option<SocketAddr>, worker: impl Fn(&super::ProcessIdentity) -> bool) -> super::Traffic {
+        let all = identities.iter().map(|id| id.pid).collect();
+        let mut result = traffic(rows, &all, port, proxy);
+        if result.foreign_proxy == 0 { return result; }
+        let mut primary = HashSet::new();
+        let mut without_agy = HashSet::new();
+        for id in identities {
+            let name = id.exe.rsplit(['\\', '/']).next().unwrap_or_default();
+            if name.eq_ignore_ascii_case("agy.exe") && id.pid != root { continue; }
+            without_agy.insert(id.pid);
+            if id.pid == root || name.eq_ignore_ascii_case("msedgewebview2.exe")
+                || (name.eq_ignore_ascii_case("cockpit-tools.exe") && !worker(id)) {
+                primary.insert(id.pid);
+            }
+        }
+        let gui = traffic(rows, &primary, port, proxy);
+        result.foreign_proxy = if gui.via_proxy > 0 { gui.foreign_proxy }
+            else { traffic(rows, &without_agy, port, proxy).foreign_proxy };
+        result
+    }
+
     pub fn traffic(rows: &[TcpRow], pids: &HashSet<u32>, port: u16, proxy: Option<SocketAddr>) -> super::Traffic {
         let listeners = rows.iter().filter(|row| row.state == 2);
         let relay = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
@@ -1830,6 +1887,29 @@ mod sys_tests {
         rows[1].local = "0.0.0.0:5000".parse().unwrap();
         assert_eq!(check(&rows), (1, 1));
         assert_eq!(check(&rows[1..]), (0, 1));
+    }
+
+    #[test]
+    fn cockpit_exempts_background_proxy_only_with_a_verified_gui_route() {
+        let relay = "127.0.0.1:5000".parse().unwrap();
+        let other = "127.0.0.1:7890".parse().unwrap();
+        let row = |pid, remote| sys::TcpRow { state: 5, local: relay, remote, pid };
+        let ids: Vec<_> = ["cockpit-tools.exe", "msedgewebview2.exe", "agy.exe", "cockpit-tools.exe", "service.exe"]
+            .iter().enumerate().map(|(i, name)| ProcessIdentity { pid: i as u32 + 10, exe: format!(r"c:\apps\{name}"), created: 1 }).collect();
+        let mut rows = vec![
+            sys::TcpRow { state: 2, local: relay, remote: relay, pid: std::process::id() },
+            sys::TcpRow { state: 2, local: other, remote: other, pid: 80 },
+            row(12, other), row(13, other), row(14, other), row(12, "203.0.113.1:443".parse().unwrap()),
+        ];
+        let check = |rows: &[_]| sys::cockpit_traffic(rows, &ids, 10, 5000, Some(other), |id| id.pid == 13);
+        assert_eq!(check(&rows).foreign_proxy, 2);
+        rows.push(row(11, relay));
+        let routed = check(&rows);
+        assert_eq!((routed.via_proxy, routed.foreign_proxy, routed.direct_count), (1, 0, 1));
+        rows.extend([row(10, other), row(11, other)]);
+        assert_eq!(check(&rows).foreign_proxy, 2);
+        rows.remove(6);
+        assert_eq!(check(&rows).foreign_proxy, 4);
     }
 
     #[test]
@@ -2574,7 +2654,7 @@ finally {
     #[test]
     fn strict_status_and_change_scripts_parse_cleanly_in_powershell() {
         let check_parse = "$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile($env:PS_FILE,[ref]$null,[ref]$e); if ($e) { $e | Out-String | Write-Error; exit 1 }";
-        for name in ["strict-status.ps1", "strict-change.ps1"] {
+        for name in ["strict-status.ps1", "strict-change.ps1", "strict-cleanup.ps1"] {
             let out = std::process::Command::new(sys::system_powershell().unwrap())
                 .args(["-NoProfile", "-NonInteractive", "-Command", check_parse])
                 .env("PS_FILE", Path::new(env!("CARGO_MANIFEST_DIR")).join("windows").join(name))

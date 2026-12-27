@@ -859,6 +859,7 @@ pub(crate) struct Status {
     mode: &'static str,
     mode_known: bool,
     mismatch: bool,
+    provider_note: Option<String>,
     model: Option<String>,
     effort: Option<String>,
     codex_sandbox_elevated: bool,
@@ -881,6 +882,17 @@ fn status_mode(selection: &R<config::Selection>, enabled: bool) -> (&'static str
         Ok("openai") => ("account", true),
         Ok(_) => ("other", true),
         Err(_) => (if enabled { "gateway" } else { "other" }, false),
+    }
+}
+
+fn provider_status(mode: &str, known: bool, enabled: bool, gateway_matches: impl FnOnce() -> bool) -> (bool, Option<String>) {
+    if !known {
+        return (true, None);
+    }
+    match mode {
+        "gateway" => (!enabled || !gateway_matches(), None),
+        "account" if enabled => (false, Some("Сейчас Codex работает напрямую через OpenAI. Выбери «Шлюз Antidex», чтобы вернуть пул аккаунтов.".into())),
+        _ => (false, None),
     }
 }
 
@@ -960,12 +972,10 @@ async fn status(app: &App, id: Option<String>, quick: bool, check_strict: bool) 
         let contents = config::read(&codex_home(&home).join("config.toml"));
         let selection = contents.as_deref().map_err(Clone::clone).and_then(config::selection);
         let (mode, mode_known) = status_mode(&selection, listening || s.enabled);
-        let mismatch = match (mode, s.enabled) {
-            ("gateway", true) => !std::env::current_exe()
-                .is_ok_and(|exe| config::matches_gateway(contents.as_deref().unwrap_or_default(), s.port, &exe)),
-            ("gateway", false) | (_, true) => true,
-            _ => false,
-        };
+        let (mismatch, provider_note) = provider_status(mode, mode_known, s.enabled, || {
+            std::env::current_exe().is_ok_and(|exe|
+                config::matches_gateway(contents.as_deref().unwrap_or_default(), s.port, &exe))
+        });
         Ok(Status {
             binding,
             port: s.port,
@@ -975,6 +985,7 @@ async fn status(app: &App, id: Option<String>, quick: bool, check_strict: bool) 
             mode,
             mode_known,
             mismatch,
+            provider_note,
             model: selection.as_ref().ok().and_then(|s| s.model.clone()),
             effort: selection.as_ref().ok().and_then(|s| s.effort.clone()),
             codex_sandbox_elevated: cfg!(windows)
@@ -1367,6 +1378,28 @@ pub(crate) async fn cockpit_switch(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_provider_is_an_informational_choice_and_invalid_gateways_still_warn() {
+        let check = |text: &str, enabled: bool, port, exe: &str| {
+            let (mode, known) = status_mode(&config::selection(text), enabled);
+            let (mismatch, note) = provider_status(mode, known, enabled, || config::matches_gateway(text, port, Path::new(exe)));
+            (mode, known, mismatch, note)
+        };
+        let exe = r"C:\Antidex\anon-client.exe";
+        for text in ["", "model_provider = 'openai'"] {
+            let (mode, known, mismatch, note) = check(text, true, 58000, exe);
+            assert_eq!((mode, known, mismatch), ("account", true, false));
+            assert!(note.unwrap().contains("напрямую через OpenAI"));
+            assert_eq!(check(text, false, 58000, exe), ("account", true, false, None));
+        }
+        let gateway = config::render("", Some(58000), exe).unwrap();
+        assert_eq!(check(&gateway, true, 58000, exe), ("gateway", true, false, None));
+        assert!(check(&gateway, false, 58000, exe).2);
+        assert!(check(&gateway, true, 58001, exe).2);
+        assert!(check(&gateway, true, 58000, "stale.exe").2);
+        assert_eq!(check("[", false, 58000, exe), ("other", false, true, None));
+    }
 
     // Keep real account/relay lifetimes, replacing only the remote exit probe.
     async fn local_route(app: &App, p: crate::Profile) -> Result<crate::LaunchRoute, crate::NetworkIssue> {

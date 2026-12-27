@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 /// The variable the patched language server reads its route from (`AG_LS_PROXY`).
+#[cfg(any(windows, test))]
 pub const VAR: &str = "AG_LS_PROXY";
 
 /// Our record of the value we wrote, inside the app data dir. A crash leaves it and the next start
@@ -398,6 +399,7 @@ pub struct ProcessRoute {
 
 /// Value of `name` in a Windows environment block (`NAME=VALUE\0…\0\0`, UTF-16).
 /// Names compare case-insensitively, as Windows does; a prefix is not a match.
+#[cfg(any(windows, test))]
 pub fn block_var_value(block: &[u16], name: &str) -> Option<String> {
     let want: Vec<u16> = name.encode_utf16().chain([u16::from(b'=')]).collect();
     block
@@ -413,6 +415,7 @@ pub fn block_var_value(block: &[u16], name: &str) -> Option<String> {
         })
 }
 
+#[cfg(any(windows, test))]
 fn fold(c: u16) -> u16 {
     if (u16::from(b'a')..=u16::from(b'z')).contains(&c) {
         c - 32
@@ -447,6 +450,7 @@ pub fn process_routes() -> Vec<ProcessRoute> {
     Vec::new()
 }
 
+#[cfg(any(windows, test))]
 const LEGACY_HTTPS: &str = "HTTPS_PROXY";
 
 /// One line for the bypass card: is the route alive, dead, or not ours to judge.

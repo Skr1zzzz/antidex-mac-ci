@@ -11,6 +11,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
+#[derive(Serialize, Deserialize)]
+pub struct MobileQr {
+    code: String,
+    uri: String,
+    #[serde(skip_deserializing)]
+    qr_svg: String,
+    expires_in: u64,
+}
+
 pub(crate) const DEFAULT_SERVER: &str = "https://antidex.ru/anon";
 
 /// ANON_SERVER overrides the production server in debug and admin builds.
@@ -364,7 +373,7 @@ impl TokenStore {
 }
 
 /// Startup and logout have infallible callers. Show a fixed, secret-free warning without
-/// blocking the event loop or delaying shutdown of the phone and relay connections.
+/// blocking the event loop or delaying shutdown of the relay connections.
 pub(crate) fn report_storage_error(message: &'static str) {
     eprintln!("{message}");
     #[cfg(not(test))]
@@ -665,6 +674,7 @@ impl Account {
         self.subscription.revision()
     }
 
+    #[cfg(test)]
     pub(crate) fn payment_required(&self, session: Option<&CancellationToken>) {
         let _login = self.session.lock().unwrap();
         if session.is_some_and(|end| !end.is_cancelled()) {
@@ -1036,39 +1046,41 @@ impl Account {
         require_ok(&self.post("team/revoke", |r| r.json(&RevokeRequest { tg_id })).await?)
     }
 
-    /// The checked profile relay is the only transport for phone passes, including renewals.
-    pub async fn phone_pass(&self, relay: u16) -> Result<crate::phone::Pass, String> {
-        let session = self.session_end();
-        let sub_rev = self.subscription.revision();
-        let access = self.access().await?;
-        let base = self.server.order().into_iter()
-            .find(|url| crate::server_connection::is_remote_https(url))
-            .ok_or("Для связи с телефоном нужен сервер Antidex с HTTPS")?;
-        let proxy = reqwest::Proxy::all(format!("http://127.0.0.1:{relay}"))
-            .map_err(|_| "Не удалось настроить подключение через прокси")?;
-        let client = reqwest::Client::builder().no_proxy().proxy(proxy)
-            .timeout(Duration::from_secs(15)).connect_timeout(Duration::from_secs(6))
-            .read_timeout(Duration::from_secs(6)).retry(reqwest::retry::never())
-            .redirect(reqwest::redirect::Policy::none()).build()
-            .map_err(|_| "Не удалось настроить подключение через прокси")?;
-        let response = client.post(format!("{base}/api/phone/pass")).bearer_auth(access).send().await
-            .map_err(|_| "Не удалось получить пропуск для связи с телефоном через прокси")?;
-        // Never surface a response body or remote error that could contain a pass.
-        const INVALID: &str = "Сервер Antidex не дал пропуск для связи с телефоном";
-        match response.status() {
-            StatusCode::OK => {}
-            StatusCode::PAYMENT_REQUIRED => {
-                self.payment_required_at(session.as_ref(), sub_rev);
-                return Err("Для связи с телефоном нужна активная подписка".into());
+    pub async fn mobile_qr_create(&self) -> Result<MobileQr, String> {
+        // Never retry a completed write except on an explicit bearer rejection.
+        // Keep both the retry and the one-time pairing secret bound to this login.
+        let (refresh, session) = match &*self.session.lock().unwrap() {
+            Session::SignedIn { refresh, end, .. } => (refresh.clone(), end.clone()),
+            Session::SignedOut => return Err(NetworkIssue::NotSignedIn.to_string()),
+            Session::Rejected => return Err(NetworkIssue::SessionRejected.to_string()),
+        };
+        let request = || async {
+            let bearer = self.access_checked(Some(&refresh)).await.map_err(|issue| issue.to_string())?;
+            let reply = self.send_retry(RequestKind::Write, Method::POST, "mobile/qr", |r| r.bearer_auth(&bearer))
+                .await.map_err(|_| "Не удалось запросить QR-код у сервера Antidex.")?;
+            if session.is_cancelled() {
+                return Err(NetworkIssue::SessionRejected.to_string());
             }
-            _ => return Err(INVALID.into()),
+            Ok((bearer, reply))
+        };
+        let (bearer, mut reply) = request().await?;
+        if reply.status == StatusCode::UNAUTHORIZED {
+            self.invalidate_access(&bearer);
+            reply = request().await?.1;
         }
-        let body = bounded_body(response, 8192).await.map_err(|_| INVALID)?;
-        let value: serde_json::Value = serde_json::from_slice(&body).map_err(|_| INVALID)?;
-        if value["ok"] == false {
+        if reply.status == StatusCode::NOT_FOUND {
+            return Err("Сервер ещё не обновлён для входа по QR.".into());
+        }
+        let value = action_json(reply)?;
+        require_ok(&value)?;
+        const INVALID: &str = "Сервер вернул некорректный QR-код.";
+        let mut qr: MobileQr = serde_json::from_value(value).map_err(|_| INVALID)?;
+        if qr.code.is_empty() || qr.expires_in == 0 || !qr.uri.starts_with(&format!("antidex://pair?code={}&host=", qr.code)) {
             return Err(INVALID.into());
         }
-        crate::phone::Pass::from_server(&value)
+        qr.qr_svg = qrcode::QrCode::new(qr.uri.as_bytes()).map_err(|_| INVALID)?
+            .render::<qrcode::render::svg::Color>().build();
+        Ok(qr)
     }
 
     pub async fn logout_others(&self) -> Result<(), String> {
@@ -1398,33 +1410,33 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
-    async fn phone_pass_requires_the_profile_relay_and_an_active_login() {
-        use tokio::io::AsyncWriteExt;
-        let relay = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = relay.local_addr().unwrap().port();
-        let mut account = signed_in(relay.local_addr().unwrap());
-        let scratch = scratch();
-        account.server = ServerConnection::new(&scratch.dir, "https://api.example.invalid/anon");
-        let end = account.session_end().unwrap();
-        let refuse = async {
-            let (mut socket, _) = relay.accept().await.unwrap();
-            let header = crate::phone_tunnel::tests::header(&mut socket).await;
-            assert!(header.starts_with("CONNECT api.example.invalid:443 HTTP/1.1\r\n"));
-            assert!(!header.to_ascii_lowercase().contains("authorization"));
-            socket.write_all(b"HTTP/1.1 403 Forbidden\r\n\r\n").await.unwrap();
-        };
-        let (pass, ()) = tokio::time::timeout(Duration::from_secs(4), async {
-            tokio::join!(account.phone_pass(port), refuse)
-        }).await.unwrap();
-        assert!(pass.is_err());
-        assert!(!end.is_cancelled());
-        account.logout();
-        assert!(end.is_cancelled() && account.session_end().is_none());
-        assert!(account.phone_pass(port).await.is_err());
+    async fn mobile_pairing_refreshes_once_and_renders_the_server_uri() {
+        let body = br#"{"ok":true,"code":"test-code","expires_in":300,"uri":"antidex://pair?code=test-code&host=https://api.example/anon"}"#;
+        let (addr, seen) = serve_replies(vec![(401, b"{}"), (200, br#"{"access":"new","expires_in":900}"#), (200, body)], false);
+        let account = signed_in(addr);
+        let result = account.mobile_qr_create().await.unwrap();
+        assert_eq!(result.code, "test-code");
+        assert_eq!(result.expires_in, 300);
+        assert!(result.qr_svg.contains("<svg") && result.qr_svg.contains("<path"));
+        assert_eq!(result.qr_svg, qrcode::QrCode::new(&result.uri).unwrap().render::<qrcode::render::svg::Color>().build());
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 3);
+        assert_eq!(seen[0].request, "POST /api/mobile/qr HTTP/1.1");
+        assert_eq!(seen[0].auth, "Bearer old");
+        assert_eq!(seen[1].request, "POST /api/token HTTP/1.1");
+        assert_eq!(seen[2].request, seen[0].request);
+        assert_eq!(seen[2].auth, "Bearer new");
     }
 
     #[tokio::test]
-    async fn revoked_device_cancels_the_phone_and_gateway_session() {
+    async fn mobile_pairing_reports_legacy_server_without_retrying() {
+        let (addr, seen) = serve_replies(vec![(404, b"Not found")], false);
+        assert_eq!(signed_in(addr).mobile_qr_create().await.err().unwrap(), "Сервер ещё не обновлён для входа по QR.");
+        assert_eq!(seen.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn revoked_device_cancels_the_gateway_session() {
         let (addr, _) = serve_replies(vec![(401, b"{}")], false);
         let account = signed_in(addr);
         if let Session::SignedIn { access, .. } = &mut *account.session.lock().unwrap() {

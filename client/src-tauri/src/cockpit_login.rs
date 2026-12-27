@@ -552,6 +552,7 @@ impl Clipboard {
 
 // Both operations require an exclusive clipboard lock. A zero sequence is
 // unavailable, never evidence of ownership.
+#[cfg(any(windows, test))]
 trait LockedClipboard {
     fn sequence(&self) -> u32;
     fn empty(&self) -> bool;

@@ -471,7 +471,7 @@ mod tests {
     }
 
     async fn exercise_server_connections() {
-        use crate::phone_tunnel::tests::header;
+        use crate::downloads::tests::header;
         use crate::relay::{Relays, Upstream};
         use std::sync::Arc;
         use tokio::io::AsyncWriteExt;

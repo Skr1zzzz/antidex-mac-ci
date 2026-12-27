@@ -47,7 +47,6 @@ fn app_identities(product: &str) -> &'static [(&'static str, &'static str)] {
         ],
         "kiro" => &[("Kiro.app", "dev.kiro.desktop")],
         "zed" => &[("Zed.app", "dev.zed.Zed")],
-        "t3code" => &[("T3 Code (Beta).app", "com.t3tools.t3code")],
         _ => &[],
     }
 }
@@ -1006,9 +1005,9 @@ mod tests {
         assert!(verify_codesign_authority("Signature=adhoc\n", &["Google LLC"]).is_err());
         assert!(verify_codesign_authority("Signature=adhoc\n", &[]).is_err());
         assert!(MAC_VENDORS.iter().all(|v| !v.publishers.is_empty() && v.publishers.iter().all(|p| !p.is_empty())));
-        let t3 = crate::installs::mac_vendor("t3code").unwrap();
-        assert!(verify_codesign_authority(ok, t3.publishers).is_err());
-        assert!(verify_codesign_authority(&ok.replace("Google LLC", "T3 Tools Inc"), t3.publishers).is_ok());
+        let zed = crate::installs::mac_vendor("zed").unwrap();
+        assert!(verify_codesign_authority(ok, zed.publishers).is_err());
+        assert!(verify_codesign_authority(&ok.replace("Google LLC", "Zed Industries Inc"), zed.publishers).is_ok());
     }
 
     #[test]

@@ -54,15 +54,18 @@ pub fn install_claude(r: &dyn Runner) -> Result<(), String> {
 }
 
 /// Whether the cage's user listens on `port` (only asked when WSL's relay holds that port on the host).
+#[cfg(windows)]
 pub fn user_listens(r: &dyn Runner, port: u16) -> bool {
     wsl::script(r, cage::NAME, "root", &cage::listens_script(port))
         .is_ok_and(|out| cage::parse_checks(&out).get("listens").map(String::as_str) == Some("yes"))
 }
 
 /// Freehand in the cage: whether it is there, and its installation (through the relay, as the cage's user).
+#[cfg(windows)]
 pub fn freehand_ready(r: &dyn Runner) -> bool {
     wsl::exec(r, cage::NAME, cage::USER, &["test", "-x", cage::FREEHAND_BIN], None).is_ok()
 }
+#[cfg(windows)]
 pub fn install_freehand(r: &dyn Runner) -> Result<String, String> {
     wsl::login_script(r, cage::NAME, cage::USER, &cage::install_freehand_script()).map(|out| out.trim().to_string())
 }
@@ -83,6 +86,7 @@ pub fn check(r: &dyn Runner, relay: cage::Relay, host_port: u16, want_exit: &str
 
 /// How many bytes of Claude Code's official download are in the cage so far (its installer keeps the binary under
 /// the user's ~/.claude/downloads while it comes in); None before it starts.
+#[cfg(windows)]
 pub fn download_size(r: &dyn Runner) -> Option<u64> {
     let out = wsl::exec(r, cage::NAME, cage::USER, &["sh", "-c", "du -sb \"$HOME/.claude/downloads\" 2>/dev/null | cut -f1"], None).ok()?;
     out.trim().parse().ok().filter(|n| *n > 0)

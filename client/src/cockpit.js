@@ -136,7 +136,6 @@ window.cockpitGateway = {
         if (!matches(s)) continue;
         if (focused === undefined) {
           focused = await wait(() => this.focus());
-          if (purpose !== 'oauth') $('shopCockpitFocus').hidden = focused;
         }
         if (purpose === 'oauth' || s.native_ready || (purpose !== 'codex' && !s.native_enabled)) {
           return { status: s, focused };
@@ -160,6 +159,9 @@ window.cockpitGateway = {
         if (isWindows) {
           const result = await this.ensureCockpit(id, platform, report);
           if (result.cancelled || !sameProfile()) return cancelled;
+          // Direct launches from AI Tools need the same guard as the Programs list.
+          const programs = window.connectPrograms;
+          if (!await programs.protect(codex ? 'codex' : 'agy', id) || !sameProfile()) return cancelled;
         }
         report('Запускаем ' + name + ' через Cockpit…', 'busy');
         markStarted();
@@ -293,8 +295,9 @@ window.cockpitGateway = {
         s.binding_relay_port && 'порт ' + s.binding_relay_port,
       ].filter(Boolean).join(' · ') + '. ' + [
         note, 'Оставь Antidex в трее.',
-        s.binding_strict_ok ? 'Строгий режим включён.'
-          : 'Включи строгий режим на карточке Cockpit в разделе «Программы», чтобы он не выходил в сеть мимо Antidex.',
+        s.binding_strict_ok ? 'Защита активна.'
+          : window.connectPrograms.isStrictOptedOut('cockpit') ? 'Строгая защита отключена.'
+          : 'Защита включится при запуске Cockpit через Antidex.',
         autostartState === false && !note?.includes('автозапуск')
           ? 'Автозапуск Windows выключен. Включи его в «Настройках».' : null,
       ].filter(Boolean).join(' ');
@@ -315,6 +318,7 @@ window.cockpitGateway = {
       if (request === bindingRevision) showBinding(s, event.detail?.autostart);
     } catch { /* The next status poll will retry. */ }
   });
+  let providerSwitch = false;
   function status(s) {
     showBinding(s);
     listening = s.listening;
@@ -325,7 +329,7 @@ window.cockpitGateway = {
     native.textContent = [s.native_port ? 'Native API · ' + s.native_port : '',
       ready ? 'Через Antidex' : s.running && !linked ? 'Открыт вне выбранного профиля' : s.native_error].filter(Boolean).join(' · ');
     native.classList.toggle('ready', ready);
-    $('cockpitStart').textContent = s.running && !linked ? 'Перезапустить через Antidex' : 'Открыть Cockpit';
+    $('cockpitStart').hidden = !(s.running && !linked && profile());
     $('cockpitCodexModel').textContent = gateway.modelInfo(s, false) || 'Модель по умолчанию в Codex';
     const hint = $('cockpitSandboxHint');
     hint.textContent = gateway.sandboxHint(s);
@@ -334,13 +338,15 @@ window.cockpitGateway = {
     const retryGateway = s.mode === 'gateway' && !s.listening && !s.mismatch
       && !s.error?.startsWith('Настройки Codex и Antidex различаются.');
     const pollWarning = !s.mismatch && s.error?.startsWith('Автопереключение.');
+    const providerNote = !s.error && !s.mismatch && s.provider_note;
+    providerSwitch = !!providerNote && s.mode === 'account' && s.mode_known !== false;
     const known = !s.mismatch && s.mode_known !== false && (!s.error || pollWarning || retryGateway)
       && ['account', 'gateway', 'other'].includes(s.mode)
-      && (!s.listening || s.mode === 'gateway');
-    $('cockpitRoute').textContent = !known ? (s.listening ? 'Шлюз слушает 127.0.0.1:' + s.port : 'Режим Codex не подтверждён')
+      && (!s.listening || s.mode === 'gateway' || providerSwitch);
+    $('cockpitRoute').textContent = providerNote || (!known ? (s.listening ? 'Шлюз слушает 127.0.0.1:' + s.port : 'Режим Codex не подтверждён')
       : s.mode === 'other' ? 'Другой провайдер в config.toml'
       : s.mode === 'account' ? 'Вход в Codex через OpenAI'
-        : s.listening ? 'Шлюз слушает 127.0.0.1:' + s.port : 'Шлюз остановлен. Нажми «Применить».';
+        : s.listening ? 'Шлюз слушает 127.0.0.1:' + s.port : 'Шлюз остановлен. Нажми «Применить».');
     if (!modeDirty) setMode(known ? s.mode : null);
     portField.update(String(s.port));
     loaded = typeof s.auto_codex === 'boolean' && typeof s.auto_agy === 'boolean';
@@ -487,7 +493,16 @@ window.cockpitGateway = {
     try { await gateway.run(operation, fn); }
     catch (e) { say($('cockpitMsg'), problem(e), 'err'); }
   }
-  for (const button of modeButtons) button.onclick = () => { modeDirty = true; setMode(button.dataset.mode); };
+  for (const button of modeButtons) button.onclick = async () => {
+    if (gateway.busy) return;
+    const quickSwitch = providerSwitch && loaded && button.dataset.mode === 'gateway' && !portField.changed();
+    modeDirty = true;
+    setMode(button.dataset.mode);
+    if (quickSwitch) {
+      await $('cockpitApply').onclick();
+      if (modeDirty && providerSwitch) { modeDirty = false; setMode('account'); }
+    }
+  };
   alwaysOn.addEventListener('change', () => {
     if (!loaded || gateway.busy) return;
     const enabled = alwaysOn.checked;
@@ -608,7 +623,9 @@ window.cockpitGateway = {
       say(cliStatus);
       $('cockpitNative').textContent = 'Проверяем локальный API…';
       $('cockpitNative').classList.toggle('ready', false);
-      $('cockpitStart').textContent = 'Открыть Cockpit';
+      $('cockpitStart').hidden = true;
+      $('cockpitRoute').textContent = '';
+      providerSwitch = false;
       gateway.setEffort('');
       // Invalidate any in-flight poll from the previous profile so stale quotas/errors cannot paint here (#440).
       if (!gateway.busy) {

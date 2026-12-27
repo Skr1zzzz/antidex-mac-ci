@@ -354,11 +354,34 @@ async fn fetch_locked(
 pub(crate) mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use std::sync::Arc;
+    use tokio_rustls::{rustls, TlsAcceptor};
+
+    pub(crate) async fn header(io: &mut (impl tokio::io::AsyncRead + Unpin)) -> String {
+        let mut result = Vec::new();
+        while !result.ends_with(b"\r\n\r\n") {
+            assert!(result.len() < 8192);
+            result.push(io.read_u8().await.unwrap());
+        }
+        String::from_utf8(result).unwrap()
+    }
+
+    pub(crate) fn tls(host: &str) -> (TlsAcceptor, reqwest::Certificate) {
+        let identity = rcgen::generate_simple_self_signed(vec![host.to_owned()]).unwrap();
+        let cert = identity.cert.der().clone();
+        let key = rustls::pki_types::PrivatePkcs8KeyDer::from(identity.signing_key.serialize_der());
+        let config = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert.clone()], key.into())
+            .unwrap();
+        (TlsAcceptor::from(Arc::new(config)), reqwest::Certificate::from_der(&cert).unwrap())
+    }
 
     /// Exercise the production policy against a TLS origin behind a loopback CONNECT proxy.
     pub(crate) async fn assert_no_downgrade(builder: impl FnOnce(u16) -> reqwest::ClientBuilder) {
-        use crate::phone_tunnel::tests::{header, tls};
-        let (server, _, cert) = tls("files.test");
+        let (server, cert) = tls("files.test");
         let relay = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let client = builder(relay.local_addr().unwrap().port()).add_root_certificate(cert).build().unwrap();
         let serve = async {
@@ -452,7 +475,7 @@ pub(crate) mod tests {
         let (tx, requests) = std::sync::mpsc::channel();
         tokio::spawn(async move {
             while let Ok((mut socket, _)) = listener.accept().await {
-                let head = crate::phone_tunnel::tests::header(&mut socket).await.to_ascii_lowercase();
+                let head = header(&mut socket).await.to_ascii_lowercase();
                 assert!(head.starts_with("get http://files.test/"));
                 let range = head.lines().find_map(|line| line.strip_prefix("range:").map(str::trim));
                 tx.send(range.map(str::to_owned)).unwrap();

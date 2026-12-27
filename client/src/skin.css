@@ -75,12 +75,6 @@ html[data-platform="macos"] .side-head { padding-top: 26px; }   /* room for the 
 .side-links { display: flex; flex-direction: column; gap: 2px; flex: none; }
 .side-foot { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .side-foot-row { display: flex; align-items: center; gap: 4px; }
-.side-phone { position: relative; }
-.side-phone .side-dot { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--ok, #3fb950); box-shadow: 0 0 0 2px var(--side-bg, var(--bg)); opacity: 0; transform: scale(.4); transition: opacity var(--t-1), transform var(--t-1) var(--spring); }
-.side-phone.live .side-dot { opacity: 1; transform: none; }
-.phone-qr { display: grid; justify-items: center; gap: 10px; padding: 18px 16px 20px; border-top: 1px solid var(--line); text-align: center; }
-.phone-qr-code { width: 216px; height: 216px; padding: 10px; border-radius: var(--r-2, 12px); background: #fff; box-sizing: content-box; }
-.phone-qr-code svg { display: block; width: 100%; height: 100%; }
 .side .pswitch { min-height: 50px; padding: 8px 10px; border: 0; border-radius: var(--r-2); background: var(--fill); box-shadow: none; transition: background var(--t-1); }
 .side .pswitch:hover, .side .pswitch[aria-expanded="true"] { background: var(--fill-2); }
 .side .pmenu { border: 0; border-radius: var(--r-2); }
@@ -89,6 +83,37 @@ html[data-platform="macos"] .side-head { padding-top: 26px; }   /* room for the 
 .side #acct .plan-icon { width: 26px; height: 26px; margin: 2px; }
 .side-status { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: var(--r-1); justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; }
 .side-status:hover { background: var(--fill); }
+
+/* The QR is an image with its own quiet zone. Keep the manual code selectable. */
+.phone-page { max-width: 700px; gap: 14px; }
+.phone-page .page-lead { margin: 8px 0 4px; text-wrap: pretty; }
+.phone-page .mobile-card {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start;
+  padding: clamp(16px, 3cqi, 24px); gap: 10px; border: 1px solid var(--line);
+}
+.mobile-card :is(h2, p) { margin: 0; }
+.mobile-card h2 { font-size: 16px; }
+.mobile-card .s-sub { max-width: 64ch; text-wrap: pretty; }
+.mobile-card .s-sub:empty { display: none; }
+.phone-page .mobile-card .btn { margin-top: 4px; max-width: 100%; white-space: normal; }
+#mobilePair {
+  width: 100%; display: grid; grid-template-columns: minmax(0, 228px) minmax(0, 1fr);
+  align-items: center; gap: 24px; padding-top: 16px; border-top: 1px solid var(--line);
+}
+#mobileQr {
+  display: block; width: min(100%, 228px); aspect-ratio: 1; background: white;
+  border: 8px solid #191816; border-radius: 16px; image-rendering: pixelated;
+}
+.mobile-fallback { display: grid; justify-items: start; gap: 8px; min-width: 0; }
+#mobileCode {
+  max-width: 100%; padding: 8px 10px; border-radius: var(--r-1); background: var(--well);
+  user-select: all; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5;
+}
+#mobileTime { color: var(--accent); font-variant-numeric: tabular-nums; }
+@container (max-width: 520px) {
+  #mobilePair { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 14px; }
+  .mobile-fallback { justify-items: center; text-align: center; }
+}
 
 /* ---------- pages: one centred column, cards without outlines */
 :is(#view-profile, #view-settings) > * { width: 100%; max-width: 780px; margin-inline: auto; }
@@ -126,7 +151,7 @@ html[data-platform="macos"] .side-head { padding-top: 26px; }   /* room for the 
 .pl-switch input:active:not(:disabled) + span::after { width: 22px; }
 .pl-switch input:disabled + span { opacity: .4; }
 
-/* ---------- programs: a grid of cards, a strict switch on each */
+/* ---------- programs: launch cards */
 #view-connect :is(#connectFeatured, #connectConsole, #connectOtherList) { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 10px; background: transparent; border-radius: 0; }
 #view-connect .cn-row, #view-connect .settings > .cn-row:is(:first-child, :last-child, :only-child) {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 14px; border-radius: var(--r-3);
@@ -135,8 +160,6 @@ html[data-platform="macos"] .side-head { padding-top: 26px; }   /* room for the 
 #view-connect .cn-row:hover { transform: translateY(-3px); background: var(--fill-2); box-shadow: 0 16px 36px rgb(0 0 0 / .2); }
 #view-connect .cn-copy { display: block; min-width: 0; }
 #view-connect .cn-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; min-width: 0; }
-.cn-strict { display: inline-flex; align-items: center; gap: 9px; margin-right: auto; min-width: 0; }
-.cn-strict-label { color: var(--sub); font-size: var(--type-sm); font-weight: 600; white-space: nowrap; transition: color var(--t-2); }
 #view-connect .cn-actions [data-launch] { margin-left: auto; }
 /* not installed: one quiet line each, the site behind «Скачать» */
 #view-connect .cn-missing { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 6px 10px; }
@@ -146,9 +169,6 @@ html[data-platform="macos"] .side-head { padding-top: 26px; }   /* room for the 
 #view-connect .cn-get { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 30px; padding: 0 10px; border-radius: 999px; color: var(--sub); font-size: var(--type-sm); font-weight: 600; }
 #view-connect .cn-get .icon { width: 15px; height: 15px; }
 #view-connect .cn-get:hover { color: var(--ink); background: var(--fill-2); }
-#view-connect .cn-row.is-strict { background: color-mix(in srgb, var(--accent) 16%, var(--fill)); box-shadow: 0 12px 34px color-mix(in srgb, var(--accent) 18%, transparent); }
-#view-connect .cn-row.is-strict .cn-strict-label { color: var(--accent); }
-#view-connect .cn-row.is-strict > .cn-copy .s-title::after { content: ""; display: inline-block; width: 14px; height: 14px; margin-left: 6px; vertical-align: -2px; background: var(--accent); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E") center / contain no-repeat; animation: pop-in var(--t-2) var(--spring) both; }
 .cn-search, .plugins-search { border: 0; border-radius: var(--r-2); background: var(--fill); }
 .connect-steps { border-bottom-color: transparent; }
 
@@ -272,13 +292,20 @@ html[data-platform="macos"] .side-head { padding-top: 26px; }   /* room for the 
 /* on a wallpaper the chat has no frame of its own: messages and the input box lie right on the picture */
 
 /* ---------- settings: a quiet contents column on the left; one colour, line icons, tight rhythm */
+#helperStatus.ready { color: var(--ok); }
+.helper-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 14px 16px;
+  background: var(--fill); border: 1px solid var(--line); border-radius: var(--r-3);
+}
+.helper-banner .s-copy { flex-basis: 225px; }
+.helper-banner .btn { color: var(--accent); max-width: 100%; white-space: normal; }
 #view-settings { flex-direction: row; align-items: flex-start; justify-content: center; gap: 22px; }
 #view-settings > .settings-page { flex: 1 1 760px; margin: 0; gap: 14px; }
-.settings-nav { flex: 0 0 176px; max-width: 176px; margin: 0; position: sticky; top: 0; display: flex; flex-direction: column; gap: 1px; padding-top: 56px; }
+.settings-nav { flex: 0 0 208px; max-width: 208px; margin: 0; position: sticky; top: 0; display: flex; flex-direction: column; gap: 1px; padding-top: 56px; }
 .settings-nav-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 5px 8px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--sub); font-size: var(--type-ui); font-weight: 520; text-align: left; transition: background var(--t-1), color var(--t-1); }
 .settings-nav-item:hover { background: var(--fill); color: var(--text); }
 .settings-nav-item.on { background: var(--fill); color: var(--text); font-weight: 600; }
-.settings-nav-item .side-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-nav-item .side-text { white-space: normal; text-wrap: balance; }
 .set-tile { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; color: inherit; --icon-size: 16px; }
 .settings-nav-item:not(.on) .set-tile { opacity: .8; }
 .settings-heading { display: flex; align-items: center; gap: 8px; }
@@ -296,6 +323,14 @@ html[data-platform="macos"] .side-head { padding-top: 26px; }   /* room for the 
     grid-column: 3; justify-self: end; align-self: center; }
   #view-settings :is(.general-setting, #goSettings) .s-row:not(:has(#updateInstall:not([hidden]), #diskClean:not([hidden]))) .btn { white-space: nowrap; }
 }
+@container (max-width: 460px) {
+  #view-settings .general-setting .s-row:is(.settings-legal, #helperRow, :has(#theme)):has(> .row-icon + .s-copy) {
+    grid-template-columns: auto minmax(0, 1fr); row-gap: 8px;
+  }
+  #view-settings .general-setting .s-row:is(.settings-legal, #helperRow, :has(#theme)) > :is(.row-actions, .btn, .seg) {
+    grid-column: 1 / -1; justify-self: start;
+  }
+}
 @media (max-width: 1000px) { .settings-nav { display: none; } }
 /* a narrow input box (Git panel open, small window): folder, Git and the tools share the first row, the agent's
    options take the second, instead of the tools dropping alone onto a third row */
@@ -311,7 +346,6 @@ html[data-platform="macos"] .side-head { padding-top: 26px; }   /* room for the 
 /* ---------- Пара / Трио: one bar instead of two separate pills */
 /* a column: the «печатает» dots sit above the bar, the bar stays centred while an agent answers */
 
-/* the phone (Remote Control) belongs to the chat: hidden on the other sections */
 
 /* a long Программы column scrolls with a thin bar instead of hiding what does not fit */
 
@@ -323,17 +357,12 @@ html[data-platform="macos"] .side-head { padding-top: 26px; }   /* room for the 
 #view-connect .cn-toolbar .cn-search { flex: 1 1 220px; width: auto; max-width: 320px; }
 #view-connect .cn-filter { flex: none; width: auto; gap: 2px; padding: 3px; }
 #view-connect .cn-filter button { min-height: 28px; padding: 0 12px; font-size: var(--type-sm); font-weight: 600; white-space: nowrap; }
-#view-connect .cn-strict-all { margin-left: auto; min-height: 32px; padding: 0 14px; border-radius: 999px; background: var(--fill); font-size: var(--type-sm); font-weight: 600; white-space: nowrap; }
-#view-connect .cn-strict-all:hover:not([aria-disabled="true"]) { background: var(--fill-2); }
-#view-connect .cn-strict-all[aria-disabled="true"] { opacity: .55; cursor: default; }
 #view-connect .cn-ai { display: inline-flex; align-items: center; height: 18px; margin-left: 8px; padding: 0 7px; border-radius: 999px; vertical-align: 1px;
   background: var(--fill-2); color: var(--sub); font-size: 11px; font-weight: 650; letter-spacing: .01em; }
 #view-connect .cn-ai[data-kind="gateway"] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
-#view-connect .cn-row.is-strict > .cn-copy .s-title::after { margin-left: 6px; }
 #view-connect .cn-actions .cn-stop { margin-left: auto; }
 #view-connect .cn-actions .cn-stop:not([hidden]) + [data-launch] { margin-left: 0; }
 #view-connect .cn-note#connectNothing { margin: 8px 2px; }
-@media (max-width: 760px) { #view-connect .cn-strict-all { margin-left: 0; } }
 
 .side-launch { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: auto; padding-bottom: 8px; }
 .side-launch .pswitch-wrap { margin-bottom: 6px; }
@@ -344,7 +373,7 @@ html[data-platform="macos"] .side-head { padding-top: 26px; }   /* room for the 
 
 .page-lead { margin: -6px 2px 4px; max-width: 64ch; color: var(--sub); font-size: var(--type-ui); line-height: 1.5; }
 #view-check #checkCard { background: var(--fill); }
-#view-phone .settings { background: var(--fill); }
+
 #view-connect .cn-filter { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 #view-connect .cn-filter::-webkit-scrollbar { display: none; }
 @media (max-width: 860px) { #view-connect .cn-toolbar .cn-search { max-width: none; flex-basis: 100%; } }
@@ -583,8 +612,8 @@ button.mh-state:focus-visible { outline: 2px solid var(--accent); outline-offset
 /* the last place opened: a bar on the left, as the chosen server */
 .mh-row.on { background-color: color-mix(in srgb, var(--text) 6%, transparent); }
 /* a VS Code-family program on the Mac: its strict start and Dock icon under the row (claude-go.js, gui_apps.rs) */
-.mh-strict { display: grid; gap: 6px; margin: -4px 12px 10px 58px; font-size: 12px; }
-.mh-strict[hidden], .mh-strict-ask[hidden], .mh-strict-more[hidden], .mh-chip[hidden] { display: none; }
+.mh-mac-launch { display: grid; gap: 6px; margin: -4px 12px 10px 58px; font-size: 12px; }
+.mh-mac-launch[hidden], .mh-strict-ask[hidden], .mh-strict-more[hidden], .mh-chip[hidden] { display: none; }
 .mh-strict-line { margin: 0; color: var(--sub); line-height: 1.35; }
 .mh-strict-line[data-kind="err"] { color: var(--accent); }
 .mh-strict-actions, .mh-strict-ask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -900,16 +929,6 @@ button.mh-state:focus-visible { outline: 2px solid var(--accent); outline-offset
 .links-lead { font-size: 14px; }
 .links-steps li { padding: 9px 12px; gap: 12px; font-size: 13.5px; }
 .links-step-icon { width: 32px; height: 32px; --icon-size: 17px; }
-/* screen 05: «Строгий режим» and its switch at a program row's end (Windows); «…» still opens the card on hover.
-   Scoped to `.mh-item.has-strict > .mh-strict` so the macOS strict panel (`.mh-item:not(.has-strict) > .mh-strict`)
-   stays neatly below the row instead of overlapping the program name. */
-.mh-item.has-strict > .mh-row .mh-row-text { margin-right: 190px; }
-.mh-item.has-strict > .mh-strict { position: absolute; right: 72px; top: 50%; translate: 0 -50%; display: flex; align-items: center; gap: 10px; margin: 0; color: var(--sub); font-size: 12.5px; cursor: pointer; }
-.mh-item.has-strict > .mh-strict .pl-switch { width: 36px; height: 20px; }
-.mh-item.has-strict > .mh-strict .pl-switch span::after { width: 16px; height: 16px; }
-.mh-item.has-strict > .mh-strict .pl-switch input:checked + span::after { transform: translateX(16px); }
-.mh-item.has-strict > .mh-strict input:disabled + span { opacity: .5; }
-
 /* «Программы» is one flat list. Size controls against its column, since the sidebar becomes a rail at 760px. */
 .mac-home[data-page="all"] {
   --card-shadow: inset 0 0 0 1px var(--mh-line), var(--shadow-card);
@@ -983,39 +1002,29 @@ button.mh-state:focus-visible { outline: 2px solid var(--accent); outline-offset
 .mac-home[data-page="all"] .mh-go { display: none; }
 .mac-home[data-page="all"] .mh-app { width: 36px; height: 36px; border-radius: 10px; --icon-size: 18px; }
 .mh-programs .mh-mark { --icon-size: 20px; padding: 4px; border-radius: 50%; stroke-width: 2.2; background: color-mix(in srgb, currentColor 12%, transparent); }
-.mh-programs .has-strict:has(input:checked) .mh-row:not(.is-working, .is-failed) .mh-row-text > span { color: var(--mh-on); }
 .mac-home[data-page="all"] .mh-app.link { background: none; color: var(--accent); --icon-size: 20px; }
 .mac-home[data-page="all"] .mh-row-text b { font-size: 14.5px; }
 .mac-home[data-page="all"] .mh-row-text > span { font-size: 12px; }
 .mh-links-sub[hidden] { display: none !important; }
-/* Keep the settings button visible beside the switch, including on touch screens. */
-.mac-home[data-page="all"] .mh-item.has-strict > .mh-row .mh-row-text { margin-right: 230px; }
-@container programs (max-width: 555px) {
-  .mh-strict-label { display: none; }
-  .mac-home[data-page="all"] .mh-item.has-strict > .mh-row .mh-row-text { margin-right: 90px; }
-}
-.mac-home[data-page="all"] .mh-item.has-strict > .mh-strict { right: 54px; gap: 14px; color: var(--text); font-size: 14px; }
-.mac-home[data-page="all"] .mh-strict-label { opacity: .9; }
 .mac-home[data-page="all"] .mh-item.has-act > .mh-row-act { right: 12px; --icon-size: 18px; }
 .mh-programs .mh-item.has-act:not(:hover, :focus-within) > .mh-row-act:enabled { opacity: .8; }
-.mac-home[data-page="all"] .mh-item.has-act:not(.has-strict) > .mh-row .mh-row-text { margin-right: 40px; }
-.mac-home[data-page="all"] :is(.mh-item.has-strict > .mh-strict .pl-switch, .mh-links-switch) { width: 44px; height: 24px; }
-.mac-home[data-page="all"] :is(.mh-item.has-strict > .mh-strict, .mh-links-switch) .pl-switch span::after,
+.mac-home[data-page="all"] .mh-item.has-act > .mh-row .mh-row-text { margin-right: 40px; }
+.mac-home[data-page="all"] .mh-links-switch { width: 44px; height: 24px; }
 .mac-home[data-page="all"] .mh-links-switch span::after { top: 3px; left: 3px; width: 18px; height: 18px; }
-.mac-home[data-page="all"] :is(.mh-item.has-strict > .mh-strict .pl-switch, .mh-links-switch) input:checked + span::after { transform: translateX(20px); }
+.mac-home[data-page="all"] .mh-links-switch input:checked + span::after { transform: translateX(20px); }
 /* macOS strict-launch panel: sits cleanly beneath the row inside the rounded card, aligned with the app title */
-.mac-home[data-page="all"] .mh-item:not(.has-strict) > .mh-strict {
+.mac-home[data-page="all"] .mh-item > .mh-mac-launch {
   position: static; translate: none; display: grid; gap: 8px; margin: 0; padding: 0 16px 14px 78px; font-size: 13px;
 }
-.mac-home[data-page="all"] .mh-item:not(.has-strict) > .mh-strict .mh-strict-line:empty { display: none; }
-.mac-home[data-page="all"] .mh-item:not(.has-strict) > .mh-strict .mh-chip { padding: 8px 12px; font-size: 12.5px; font-weight: 520; }
+.mac-home[data-page="all"] .mh-item > .mh-mac-launch .mh-strict-line:empty { display: none; }
+.mac-home[data-page="all"] .mh-item > .mh-mac-launch .mh-chip { padding: 8px 12px; font-size: 12.5px; font-weight: 520; }
 .mh-programs .mh-chip { transition: background-color .14s, opacity .14s, transform .14s var(--ease); }
 .mh-programs .mh-chip.primary { color: var(--accent-text); }
 @container programs (max-width: 500px) {
-  .mac-home[data-page="all"] .mh-item:not(.has-strict) > .mh-strict .mh-chip { padding-inline: 9px; font-size: 12px; }
+  .mac-home[data-page="all"] .mh-item > .mh-mac-launch .mh-chip { padding-inline: 9px; font-size: 12px; }
 }
 /* Keep the Windows controls centred on the launch row when the details below it grow. */
-.mac-home[data-page="all"] .ag-item.has-act > :is(.mh-row-act, .mh-strict) { top: 33px; }
+.mac-home[data-page="all"] .ag-item.has-act > .mh-row-act { top: 33px; }
 .ag-panel { display: flow-root; min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--sub); }
 .ag-panel[hidden], .ag-panel [hidden] { display: none; }
 .mh-item > .ag-panel { padding: 0 16px 14px 78px; }
@@ -1333,6 +1342,7 @@ button.mh-state:focus-visible { outline: 2px solid var(--accent); outline-offset
 }
 .mh-programs .mh-browser .mh-app { width: 36px; height: 36px; border-radius: 10px; color: var(--accent); background: var(--soft); }
 .mh-programs .mh-browser .mh-row-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+#mhBrowserItem:has(#mhBrowserSettings:not([hidden])) .mh-browser { padding-right: 56px; }
 .mh-programs .mh-browser .mh-row-text b { font-size: 14.5px; }
 :root[data-theme="graphite"] .mh-programs .mh-browser .mh-row-text b { font-family: var(--font-display); font-weight: 560; font-size: 15.5px; }
 /* Search is shared by both editions. The team's profile and diagnostic controls stay hidden. */
@@ -1453,3 +1463,44 @@ button.mh-state:focus-visible { outline: 2px solid var(--accent); outline-offset
 #pcShortcutRow { flex-wrap: wrap; gap: 8px; }
 #pcShortcutRow .s-copy { flex: 1 1 165px; }
 #pcShortcutNote { white-space: normal; }
+
+/* Browser verdicts and local account discovery have separate scopes. */
+#shopGoogleCard {
+  padding: 16px; gap: 12px; border: 1px solid var(--line); background: var(--fill);
+  box-shadow: none; overflow-wrap: anywhere;
+}
+#shopGoogleCard .shop-google-head { flex-wrap: wrap; }
+#shopGoogleCard .shop-google-info { flex: 1 1 200px; }
+#shopGoogleStep, .shop-google-row, .shop-google-hub {
+  background: var(--well); border: 1px solid var(--line); border-radius: var(--r-2);
+  padding: 14px 16px; min-width: 0;
+}
+#shopGoogleInstruction { margin: 0 0 12px; color: var(--text); font-size: var(--type-ui); text-wrap: pretty; }
+#shopGoogleStep .row-actions { gap: 8px; }
+#shopGoogleStatus[data-state="error"] { color: var(--danger); }
+.shop-google-row { gap: 6px; }
+.shop-google-row .row-actions { margin-top: 5px; gap: 8px 12px; }
+.shop-google-row .row-actions .shop-note { flex: 1 1 190px; }
+#shopGoogleResults bdi { min-width: 0; user-select: text; overflow-wrap: anywhere; }
+.shop-google-hub { font-weight: 580; }
+.shop-google-badge {
+  flex: none; max-width: 100%; padding: 4px 9px; border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent); color: var(--sub);
+  font-size: var(--type-sm); line-height: 1.35; font-weight: 550;
+}
+.shop-google-badge:is([data-verdict="ready"], [data-in-cockpit="true"]) { color: var(--ok); }
+.shop-google-badge:is([data-verdict="blocked_age"], [data-verdict="limited"]) { color: var(--warn, var(--accent)); }
+.shop-google-details { border-top: 1px solid var(--line); padding-top: 4px; min-width: 0; }
+.shop-google-details summary { cursor: pointer; color: var(--sub); font-size: var(--type-sm); padding: 9px 0 5px; }
+.shop-google-details summary:hover, .shop-google-details[open] summary { color: var(--text); }
+.shop-google-details summary::marker { color: var(--accent); }
+.shop-google-discovered { list-style: none; margin: 4px 0 0; padding: 0; }
+.shop-google-discovered-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-block: 9px; }
+.shop-google-discovered-row + .shop-google-discovered-row { border-top: 1px solid var(--line); }
+.shop-google-discovered-copy { flex: 1 1 170px; min-width: 0; }
+.shop-google-details > .btn { margin-top: 6px; min-height: 30px; font-size: var(--type-sm); }
+.shop-google-details > .shop-note { margin-top: 6px; }
+@container (max-width: 390px) {
+  #shopGoogleCard, #shopGoogleStep, .shop-google-row, .shop-google-hub { padding: 12px; }
+  #shopGoogleCheck, #shopGoogleStep .btn { flex: 1 1 100%; white-space: normal; }
+}

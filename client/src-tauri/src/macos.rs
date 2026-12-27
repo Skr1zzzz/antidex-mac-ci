@@ -84,7 +84,7 @@ pub(crate) fn gui_sandbox_profile(port: u16) -> String {
 
 /// Seatbelt profile for Electron IDEs and multi-process GUI apps on macOS that spawn child helper servers on
 /// dynamic OS-assigned ephemeral loopback ports (e.g. Antigravity's `language_server_macos_arm`, VS Code LSPs,
-/// OpenCode/Cockpit/T3 backends):
+/// OpenCode/Cockpit backends):
 /// - Still blocks ALL external network traffic (`(deny network*)`), `mDNSResponder`, and `/usr/bin/open`.
 /// - Explicitly permits the profile relay port (`localhost:{port}`) and local loopback IPC (`localhost:*`),
 ///   failing closed (`port == 0` emits no outbound IP rule).

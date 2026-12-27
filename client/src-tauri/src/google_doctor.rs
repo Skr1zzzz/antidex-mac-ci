@@ -96,7 +96,6 @@ const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
 const SESSION_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 const TIMED_OUT: &str = "Время проверки Google истекло. Запусти проверку ещё раз.";
 const CANCELLED: &str = "Проверка Google отменена.";
-const BUSY: &str = "Проверка Google уже запущена.";
 const CLOSED: &str = "Окно проверки Google закрыто или недоступно.";
 const INVALID: &str = "Не удалось проверить страницу Google в браузере Antidex.";
 const NO_TAB: &str = "Camoufox не смог открыть вкладку для проверки Google.";
@@ -1578,34 +1577,197 @@ impl Page {
     }
 }
 
-#[derive(Default)]
-pub(crate) struct Checks {
-    busy: tokio::sync::Mutex<()>,
-    stop: tokio::sync::Notify,
+#[derive(Debug, Serialize)]
+pub struct GoogleCheckSession {
+    session_id: u64,
+    browser_opened: bool,
+    note: Option<String>,
 }
 
-impl Checks {
-    pub(crate) fn cancel(&self) {
-        self.stop.notify_waiters();
+const EXPIRED: &str = "Сессия проверки истекла или закрыта. Запусти проверку ещё раз.";
+const NO_BROWSER: &str = "Браузер Antidex ещё не скачан. Можно посмотреть локальные данные без проверки 18+.";
+
+enum Inspection {
+    Local(&'static str),
+    Browser(Window, Tab),
+}
+
+impl Inspection {
+    fn info(&self, session_id: u64) -> GoogleCheckSession {
+        GoogleCheckSession {
+            session_id,
+            browser_opened: matches!(self, Self::Browser(..)),
+            note: match self {
+                Self::Local(reason) => Some((*reason).into()),
+                Self::Browser(..) => None,
+            },
+        }
     }
 
-    async fn run<T>(&self, limit: Duration, work: impl Future<Output = R<T>>) -> R<T> {
-        let cancelled = self.stop.notified();
-        let _guard = self.busy.try_lock().map_err(|_| BUSY)?;
-        // Dropping work closes the socket and the private browser before
-        // another check can acquire the slot. Cancellation never carries over.
-        tokio::select! {
-            biased;
-            _ = cancelled => Err(CANCELLED.into()),
-            result = timeout(limit, work) => result.map_err(|_| TIMED_OUT)?,
+    async fn inspect(
+        self,
+        local: impl Future<Output = (Option<HubStatus>, Vec<DiscoveredAccount>)>,
+    ) -> R<Report> {
+        match self {
+            Self::Local(reason) => {
+                let (hub, discovered) = local.await;
+                Ok(Report::local_only(reason, hub, discovered))
+            }
+            Self::Browser(mut window, tab) => window.while_open(async {
+                let (hub, discovered) = local.await;
+                inspect_with_discovered(tab, hub, discovered).await
+            }).await,
         }
     }
 }
 
-pub(crate) async fn check(app: &crate::App, id: &str) -> R<Report> {
-    app.google_checks
-        .run(SESSION_TIMEOUT, check_profile(app, id))
-        .await
+struct Session {
+    id: u64,
+    stop: tokio_util::sync::CancellationToken,
+    // Empty while the browser is starting or an inspection has taken ownership.
+    inspection: Option<Inspection>,
+    deadline: tokio::time::Instant,
+}
+
+#[derive(Default)]
+struct Sessions {
+    active: tokio::sync::Mutex<Option<Session>>,
+    // Never start the next window until the previous job and profile have gone.
+    operation: tokio::sync::Mutex<()>,
+    next: std::sync::atomic::AtomicU64,
+}
+
+static SESSIONS: LazyLock<Sessions> = LazyLock::new(Sessions::default);
+
+impl Sessions {
+    async fn remove(&self, id: Option<u64>) -> bool {
+        let mut active = self.active.lock().await;
+        if active.as_ref().is_some_and(|s| id.is_none_or(|id| id == s.id)) {
+            let session = active.take().unwrap();
+            session.stop.cancel();
+            drop(session);
+            return true;
+        }
+        false
+    }
+
+    async fn open(&self, prepare: impl Future<Output = R<Inspection>>) -> R<GoogleCheckSession> {
+        let id = self.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        let stop = tokio_util::sync::CancellationToken::new();
+        let entry = Session {
+            id,
+            stop: stop.clone(),
+            inspection: None,
+            deadline: tokio::time::Instant::now() + SESSION_TIMEOUT,
+        };
+        if let Some(previous) = self.active.lock().await.replace(entry) {
+            previous.stop.cancel();
+            drop(previous);
+        }
+        let _operation = self.operation.lock().await;
+        let result = tokio::select! {
+            biased;
+            _ = stop.cancelled() => Err(CANCELLED.into()),
+            result = timeout(SESSION_TIMEOUT, prepare) => result.unwrap_or_else(|_| Err(TIMED_OUT.into())),
+        };
+        let mut active = self.active.lock().await;
+        let current = active.as_mut().filter(|s| s.id == id).ok_or(CANCELLED)?;
+        match result {
+            Ok(inspection) => {
+                let info = inspection.info(id);
+                current.deadline = tokio::time::Instant::now() + SESSION_TIMEOUT;
+                current.inspection = Some(inspection);
+                Ok(info)
+            }
+            Err(error) => {
+                *active = None;
+                Err(error)
+            }
+        }
+    }
+
+    async fn watch(&self, id: u64, closed: impl FnOnce()) {
+        loop {
+            let mut active = self.active.lock().await;
+            let Some(s) = active.as_mut().filter(|s| s.id == id) else { return };
+            let manually_closed = match &mut s.inspection {
+                Some(Inspection::Browser(window, _)) => !matches!(window.child.try_wait(), Ok(None)),
+                Some(Inspection::Local(_)) => false,
+                None => return,
+            };
+            if manually_closed || tokio::time::Instant::now() >= s.deadline {
+                *active = None;
+                drop(active);
+                if manually_closed { closed(); }
+                return;
+            }
+            drop(active);
+            sleep(Duration::from_millis(250)).await;
+        }
+    }
+
+    async fn run(
+        &self,
+        id: u64,
+        local: impl Future<Output = (Option<HubStatus>, Vec<DiscoveredAccount>)>,
+    ) -> R<Report> {
+        let _operation = self.operation.lock().await;
+        let (stop, inspection) = {
+            let mut active = self.active.lock().await;
+            let s = active.as_mut().filter(|s| s.id == id).ok_or(EXPIRED)?;
+            if tokio::time::Instant::now() >= s.deadline {
+                *active = None;
+                return Err(EXPIRED.into());
+            }
+            (s.stop.clone(), s.inspection.take().ok_or(EXPIRED)?)
+        };
+        let result = tokio::select! {
+            biased;
+            _ = stop.cancelled() => Err(CANCELLED.into()),
+            result = timeout(SESSION_TIMEOUT, inspection.inspect(local)) => result.unwrap_or_else(|_| Err(TIMED_OUT.into())),
+        };
+        self.remove(Some(id)).await;
+        result.map_err(|reason| if reason == CLOSED { EXPIRED.into() } else { reason })
+    }
+
+    async fn cancel(&self, id: Option<u64>) {
+        if self.remove(id).await {
+            // A running inspection owns the window until it observes cancellation.
+            drop(self.operation.lock().await);
+        }
+    }
+}
+
+pub async fn open_session(app: &crate::App, handle: tauri::AppHandle, id: &str) -> R<GoogleCheckSession> {
+    use tauri::Emitter;
+    let info = SESSIONS.open(async {
+        let profile = crate::get(app, id)?;
+        let _work = app.start_work()?;
+        prepare_browser(&app.root, crate::relay_and_geo(app, &profile)).await
+    }).await?;
+    let session_id = info.session_id;
+    tokio::spawn(async move {
+        SESSIONS.watch(session_id, || {
+            let _ = handle.emit("google-check:closed", json!({ "session_id": session_id }));
+        }).await;
+    });
+    Ok(info)
+}
+
+pub async fn run_session(session_id: u64) -> R<Report> {
+    SESSIONS.run(session_id, local_data()).await
+}
+
+pub async fn cancel_session(session_id: u64) {
+    SESSIONS.cancel(Some(session_id)).await;
+}
+
+pub(crate) async fn cancel_all() {
+    SESSIONS.cancel(None).await;
+}
+
+pub(crate) fn is_active() -> bool {
+    SESSIONS.active.try_lock().map_or(true, |s| s.is_some())
 }
 
 fn profile_error(issue: crate::NetworkIssue) -> String {
@@ -1625,44 +1787,25 @@ fn profile_error(issue: crate::NetworkIssue) -> String {
     }
 }
 
-async fn check_profile(app: &crate::App, id: &str) -> R<Report> {
-    let profile = crate::get(app, id)?;
-    let _work = app.start_work()?;
-    check_with_browser(&app.root, crate::relay_and_geo(app, &profile), |tab| {
-        check_accounts(tab, confirm, local_data())
-    })
-    .await
-}
-
-async fn check_with_browser<F: Future<Output = R<Report>>>(
+async fn prepare_browser(
     root: &Path,
     route: impl Future<Output = Result<(u16, Geo), crate::NetworkIssue>>,
-    check_accounts: impl FnOnce(Result<Tab, &'static str>) -> F,
-) -> R<Report> {
+) -> R<Inspection> {
     let Some(exe) = browser::exe(root) else {
-        return check_accounts(Err("Браузер Antidex ещё не скачан.")).await;
+        return Ok(Inspection::Local(NO_BROWSER));
     };
     // Only poll the route for a live check. Never launch before verifying the exit.
     let (port, geo) = route.await.map_err(profile_error)?;
     let mut window = Window::launch(&exe, port, &geo)?;
     let tab = timeout(CHECK_TIMEOUT, async {
         let mut tab = window.connect().await?;
-        window
-            .while_open(tab.navigate(Page::Account, 0, "none"))
-            .await?;
+        window.while_open(tab.navigate(Page::Account, 0, "none")).await?;
         Ok::<_, String>(tab)
-    })
-    .await
-    .map_err(|_| "Браузер Antidex не успел запуститься за 20 секунд.")?;
+    }).await;
     match tab {
-        Ok(tab) => window.while_open(check_accounts(Ok(tab))).await,
-        Err(reason) if reason == NO_TAB => {
-            // An unaddressable tab cannot be used for a live check. Close the
-            // private window before offering the independently available data.
-            drop(window);
-            check_accounts(Err(NO_TAB)).await
-        }
-        Err(reason) => Err(reason),
+        Ok(Ok(tab)) => Ok(Inspection::Browser(window, tab)),
+        Ok(Err(reason)) if reason == CLOSED => Err(EXPIRED.into()),
+        _ => Ok(Inspection::Local(NO_TAB)),
     }
 }
 
@@ -1672,129 +1815,6 @@ async fn local_data() -> (Option<HubStatus>, Vec<DiscoveredAccount>) {
         tokio::task::spawn_blocking(discover_local_accounts)
     );
     (hub, discovered.unwrap_or_default())
-}
-
-async fn check_accounts(
-    tab: Result<Tab, &'static str>,
-    confirm: impl AsyncFnOnce(String) -> bool,
-    local: impl Future<Output = (Option<HubStatus>, Vec<DiscoveredAccount>)>,
-) -> R<Report> {
-    // Login and any account switching are entirely manual. The user can add
-    // multiple accounts before confirming. The sign-in page is never queried.
-    let instructions = match &tab {
-        Ok(_) => INSTRUCTIONS.to_owned(),
-        Err(reason) => format!("{reason} Показать адреса из профилей браузеров и Cockpit Tools и тариф Antigravity Hub без проверки возраста и подписок?"),
-    };
-    if !confirm(instructions).await {
-        return Ok(Report {
-            accounts: vec![],
-            discovered: vec![],
-            hub: None,
-            note: Some("Проверка отменена.".into()),
-            local_only: true,
-        });
-    }
-    let (hub, discovered) = local.await;
-    match tab {
-        Ok(tab) => inspect_with_discovered(tab, hub, discovered).await,
-        Err(reason) => Ok(Report::local_only(reason, hub, discovered)),
-    }
-}
-
-const TITLE: &str = "Проверка аккаунтов Google";
-const INSTRUCTIONS: &str = "Войди в нужные аккаунты Google в окне Camoufox и нажми «Проверить» в течение 5 минут. Antidex проверит возраст и подписки, покажет тариф Antigravity Hub и адреса из профилей браузеров и Cockpit Tools. Для просмотра локальных данных можно продолжить без входа.";
-
-#[cfg(not(windows))]
-async fn confirm(instructions: String) -> bool {
-    let result = rfd::AsyncMessageDialog::new()
-        .set_title(TITLE)
-        .set_description(instructions)
-        .set_buttons(rfd::MessageButtons::OkCancelCustom(
-            "Проверить".into(),
-            "Отмена".into(),
-        ))
-        .show()
-        .await;
-    result == rfd::MessageDialogResult::Ok
-        || result == rfd::MessageDialogResult::Custom("Проверить".into())
-}
-
-// Dropping rfd's future on Windows leaves its native dialog running on another
-// thread. Use the same TaskDialog control with a timer tied to this check only.
-#[cfg(windows)]
-async fn confirm(instructions: String) -> bool {
-    use tokio::sync::oneshot;
-    use windows_sys::Win32::{
-        Foundation::HWND,
-        UI::{
-            Controls::*,
-            WindowsAndMessaging::{PostMessageW, IDCANCEL, IDOK},
-        },
-    };
-
-    unsafe extern "system" fn on_timer(
-        hwnd: HWND,
-        msg: u32,
-        _: usize,
-        _: isize,
-        data: isize,
-    ) -> i32 {
-        if msg == TDN_TIMER as u32 {
-            // TaskDialogIndirect calls us synchronously while tx is still alive.
-            let tx = unsafe { &*(data as *const oneshot::Sender<bool>) };
-            if tx.is_closed() {
-                unsafe { PostMessageW(hwnd, TDM_CLICK_BUTTON as u32, IDCANCEL as usize, 0) };
-            }
-        }
-        0
-    }
-
-    let (tx, rx) = oneshot::channel::<bool>();
-    tokio::task::spawn_blocking(move || {
-        if tx.is_closed() {
-            return;
-        }
-        let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<_>>();
-        let (title, text, ok, cancel) = (
-            wide(TITLE),
-            wide(&instructions),
-            wide("Проверить"),
-            wide("Отмена"),
-        );
-        let buttons = [
-            TASKDIALOG_BUTTON {
-                nButtonID: IDOK,
-                pszButtonText: ok.as_ptr(),
-            },
-            TASKDIALOG_BUTTON {
-                nButtonID: IDCANCEL,
-                pszButtonText: cancel.as_ptr(),
-            },
-        ];
-        let config = TASKDIALOGCONFIG {
-            cbSize: std::mem::size_of::<TASKDIALOGCONFIG>() as u32,
-            dwFlags: TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT | TDF_CALLBACK_TIMER,
-            pszWindowTitle: title.as_ptr(),
-            pszContent: text.as_ptr(),
-            cButtons: buttons.len() as u32,
-            pButtons: buttons.as_ptr(),
-            pfCallback: Some(on_timer),
-            lpCallbackData: std::ptr::addr_of!(tx) as isize,
-            ..Default::default()
-        };
-        let mut button = 0;
-        // All strings, buttons and callback data outlive the modal call.
-        let hr = unsafe {
-            TaskDialogIndirect(
-                &config,
-                &mut button,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            )
-        };
-        let _ = tx.send(hr == 0 && button == IDOK);
-    });
-    rx.await.unwrap_or(false)
 }
 
 #[cfg(test)]
@@ -1834,24 +1854,25 @@ mod tests {
         }
     }
 
-    async fn pending_consent(mut window: Window) -> R<()> {
-        window.while_open(std::future::pending()).await
-    }
-
     #[tokio::test]
-    async fn closing_the_browser_aborts_pending_consent_and_cleans_up_before_retry() {
-        let checks = Checks::default();
+    async fn closing_the_browser_emits_once_and_releases_the_profile() {
+        let sessions = Sessions::default();
         let window = test_window(true);
         let path = window.profile.path().to_owned();
-        let result = timeout(
-            Duration::from_secs(5),
-            checks.run(SESSION_TIMEOUT, pending_consent(window)),
-        )
-        .await
-        .expect("browser exit must interrupt the five-minute wait");
-        assert_eq!(result.unwrap_err(), CLOSED);
-        assert!(!path.exists());
-        checks.run(SESSION_TIMEOUT, async { Ok(()) }).await.unwrap();
+        let tab = test_tab().await;
+        let info = sessions.open(async { Ok(Inspection::Browser(window, tab)) }).await.unwrap();
+        assert!(info.browser_opened && info.note.is_none());
+        let mut closed = false;
+        timeout(Duration::from_secs(5), sessions.watch(info.session_id, || closed = true)).await.unwrap();
+        assert!(closed && !path.exists());
+        assert_eq!(sessions.run(info.session_id, std::future::pending()).await.unwrap_err(), EXPIRED);
+    }
+
+    async fn test_tab() -> Tab {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let tcp = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+        let socket = WebSocketStream::from_raw_socket(tcp, tokio_tungstenite::tungstenite::protocol::Role::Client, None).await;
+        Tab { socket, seq: 0, context: "test".into() }
     }
 
     #[tokio::test]
@@ -1870,47 +1891,43 @@ mod tests {
         assert!(matches!(result, Err(error) if error == CLOSED));
     }
 
-    #[tokio::test]
-    async fn one_deadline_covers_pending_consent_and_releases_the_browser_and_slot() {
-        let checks = Checks::default();
+    #[tokio::test(start_paused = true)]
+    async fn abandoned_window_expires_without_a_manual_close_event() {
+        let sessions = Sessions::default();
         let window = test_window(false);
         let path = window.profile.path().to_owned();
-        let result = checks
-            .run(Duration::from_millis(80), pending_consent(window))
-            .await;
-        assert_eq!(result.unwrap_err(), TIMED_OUT);
+        let info = sessions.open(async { Ok(Inspection::Browser(window, test_tab().await)) }).await.unwrap();
+        tokio::time::advance(SESSION_TIMEOUT).await;
+        sessions.watch(info.session_id, || panic!("not a manual close")).await;
         assert!(!path.exists());
-        checks.run(SESSION_TIMEOUT, async { Ok(()) }).await.unwrap();
+        assert_eq!(sessions.run(info.session_id, std::future::pending()).await.unwrap_err(), EXPIRED);
     }
 
     #[tokio::test]
-    async fn cancellation_releases_only_the_current_session() {
-        let checks = Checks::default();
+    async fn replacement_and_cancel_release_only_the_matching_session() {
+        let sessions = Sessions::default();
         let window = test_window(false);
         let path = window.profile.path().to_owned();
+        let first = sessions.open(async { Ok(Inspection::Browser(window, test_tab().await)) }).await.unwrap();
+        let second = sessions.open(async { Ok(Inspection::Local(NO_TAB)) }).await.unwrap();
+        assert!(!path.exists());
+        sessions.cancel(Some(first.session_id)).await;
+        assert_eq!(sessions.run(first.session_id, std::future::pending()).await.unwrap_err(), EXPIRED);
+        assert!(sessions.run(second.session_id, async { (None, vec![]) }).await.unwrap().local_only);
+        assert_eq!(sessions.run(second.session_id, std::future::pending()).await.unwrap_err(), EXPIRED);
+
+        let third = sessions.open(async { Ok(Inspection::Local(NO_TAB)) }).await.unwrap();
         let (started, ready) = tokio::sync::oneshot::channel();
-        let run = checks.run(SESSION_TIMEOUT, async {
+        let run = sessions.run(third.session_id, async {
             started.send(()).unwrap();
-            pending_consent(window).await
+            std::future::pending().await
         });
         let cancel = async {
             ready.await.unwrap();
-            assert_eq!(
-                checks
-                    .run(SESSION_TIMEOUT, async { Ok(()) })
-                    .await
-                    .unwrap_err(),
-                BUSY
-            );
-            assert!(path.exists());
-            checks.cancel();
+            sessions.cancel(Some(third.session_id)).await;
         };
-        let (result, ()) = timeout(Duration::from_secs(5), async { tokio::join!(run, cancel) })
-            .await
-            .unwrap();
+        let (result, ()) = tokio::join!(run, cancel);
         assert_eq!(result.unwrap_err(), CANCELLED);
-        assert!(!path.exists());
-        checks.run(SESSION_TIMEOUT, async { Ok(()) }).await.unwrap();
     }
 
     impl<F: FnMut(Page, u8) -> R<PageText> + Send> Pages for F {
@@ -2239,35 +2256,25 @@ mod tests {
     #[tokio::test]
     async fn missing_browser_offers_local_data_before_route_and_only_with_consent() {
         let root = tempfile::tempdir().unwrap();
+        let sessions = Sessions::default();
         for consent in [false, true] {
-            let mut routed = false;
-            let mut prompted = false;
-            let mut read = false;
-            let route = async {
-                routed = true;
-                Err(crate::NetworkIssue::RelayFailed)
-            };
-            let prompt = async |message: String| {
-                assert!(message.contains("ещё не скачан") && message.contains("Antigravity Hub"));
-                prompted = true;
-                consent
-            };
-            let local = async {
-                read = true;
+            let info = sessions.open(prepare_browser(root.path(), async {
+                panic!("a missing browser must not trigger the route check")
+            })).await.unwrap();
+            assert!(!info.browser_opened);
+            assert_eq!(info.note.as_deref(), Some(NO_BROWSER));
+            if !consent {
+                sessions.cancel(Some(info.session_id)).await;
+                assert_eq!(sessions.run(info.session_id, std::future::pending()).await.unwrap_err(), EXPIRED);
+                continue;
+            }
+            let report = sessions.run(info.session_id, async {
                 let mut collector = DiscoveryCollector::default();
                 collector.cockpit("local@example.com", None);
                 (Some(free_hub("local@example.com")), collector.finish())
-            };
-            let report = check_with_browser(root.path(), route, |tab| {
-                check_accounts(tab, prompt, local)
-            })
-            .await
-            .unwrap();
-            assert!(prompted && !routed);
-            assert_eq!(read, consent);
+            }).await.unwrap();
             assert!(report.local_only && report.accounts.is_empty());
-            assert_eq!(report.hub.is_some(), consent);
-            assert_eq!(report.discovered.len(), usize::from(consent));
+            assert!(report.hub.is_some() && report.discovered.len() == 1);
         }
 
         let mut bin = browser::bin_dir(root.path());
@@ -2278,11 +2285,7 @@ mod tests {
         let exe = if cfg!(windows) { "camoufox.exe" } else { "camoufox" };
         std::fs::write(bin.join(exe), b"").unwrap();
         let route = async { Err(crate::NetworkIssue::ExitUnavailable) };
-        let error = check_with_browser(root.path(), route, |_| async {
-            panic!("a failed exit check must stop before consent")
-        })
-        .await
-        .unwrap_err();
+        let error = sessions.open(prepare_browser(root.path(), route)).await.unwrap_err();
         assert_eq!(error, profile_error(crate::NetworkIssue::ExitUnavailable));
     }
 

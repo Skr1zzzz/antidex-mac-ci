@@ -38,10 +38,6 @@
 .cn-status[data-state="ok"] { color: var(--ok); }
 .cn-status[data-state="warn"] { color: var(--warn); }
 .cn-status[data-state="err"] { color: var(--danger); }
-.cn-strict { display: inline-flex; align-items: center; gap: 6px; color: var(--sub); --icon-size: 15px; cursor: pointer; }
-.cn-strict:has(:checked) { color: var(--accent); }
-.cn-strict:has([aria-disabled="true"]) { opacity: .48; }
-.cn-strict:has([aria-disabled="true"]), .cn-strict [aria-disabled="true"] { cursor: default; }
 .cn-shortcut-badge {
   display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px;
   font-size: 11px; font-weight: 600; vertical-align: 1px;
